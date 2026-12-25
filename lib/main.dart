@@ -16,10 +16,13 @@ import 'Feature/presentation/reader/quran_reader_page.dart';
 import 'common/assets.dart';
 import 'core/extensions/dio_extension.dart';
 import 'core/reader/design.dart';
+import 'core/localization.dart';
 import 'core/reader/foundation.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  EasyLocalization.logger.enableBuildModes = [];
+  await EasyLocalization.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
       ReaderAssets.font,
@@ -52,7 +55,9 @@ class MyApp extends StatelessWidget {
     super.key,
     required this.repository,
     required this.createPlayer,
+    this.startLocale = AppLocales.english,
   });
+  final Locale startLocale;
   final ReaderRepository repository;
   final Recitation Function() createPlayer;
   @override
@@ -68,7 +73,13 @@ class MyApp extends StatelessWidget {
         ),
         BlocProvider(create: (_) => QuranAudioBloc(repository, createPlayer())),
       ],
-      child: const ReaderApp(),
+      child: EasyLocalization(
+        supportedLocales: AppLocales.supported,
+        path: ReaderAssets.translations,
+        startLocale: startLocale,
+        fallbackLocale: AppLocales.english,
+        child: const ReaderApp(),
+      ),
     ),
   );
 }
@@ -81,13 +92,13 @@ class ReaderApp extends StatelessWidget {
       buildWhen: (a, b) => a.position.dark != b.position.dark,
       builder: (_, state) => MaterialApp(
         debugShowCheckedModeBanner: false,
-        locale: const Locale('ru'),
-        supportedLocales: const [Locale('ru')],
-        localizationsDelegates: const [
-          ReaderDelegate(),
+        locale: context.locale,
+        supportedLocales: context.supportedLocales,
+        localizationsDelegates: [
+          ...context.localizationDelegates,
           ...GlobalMaterialLocalizations.delegates,
         ],
-        onGenerateTitle: (c) => c.t('title'),
+        onGenerateTitle: (c) => LocaleKeys.title.tr(context: c),
         theme: readingTheme(false),
         darkTheme: readingTheme(true),
         themeMode: state.position.dark ? ThemeMode.dark : ThemeMode.light,

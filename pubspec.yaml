@@ -21,6 +21,7 @@ dependencies:
   path_provider: ^2.1.7
   path: ^1.9.1
   connectivity_plus: ^7.3.2
+  easy_localization: ^3.0.8
 
 dev_dependencies:
   flutter_test:
@@ -30,13 +31,23 @@ dev_dependencies:
   freezed: ^4.0.3
   json_serializable: ^6.15.2
   sqflite_common_ffi: ^2.4.8
+  flutter_launcher_icons: ^0.14.4
+  image: ^4.14.0
+  shared_preferences: ^2.5.6
 
 flutter:
   uses-material-design: true
   assets:
-    - assets/translations/ru.json
+    - assets/translations/
+    - assets/images/reader_loader.png
     - assets/fonts/OFL.txt
   fonts:
+    - family: QuranSurahNames
+      fonts:
+        - asset: assets/fonts/sura_names.ttf
     - family: AmiriQuran
       fonts:
         - asset: assets/fonts/AmiriQuran-Regular.ttf
+    - family: UthmanicHafs
+      fonts:
+        - asset: assets/fonts/UthmanicHafs1Ver18.ttf

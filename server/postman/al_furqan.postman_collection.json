@@ -1,0 +1,119 @@
+{
+  "info": {
+    "name": "Al-Furqan · Production OAuth",
+    "description": "Run locally. Set QF_CLIENT_ID and QF_CLIENT_SECRET as local environment values. Do not save credentials or response examples in the collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 · Production token",
+      "request": {
+        "url": "https://oauth2.quran.foundation/oauth2/token",
+        "method": "POST",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{QF_CLIENT_ID}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{QF_CLIENT_SECRET}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "string"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded",
+            "type": "string"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "client_credentials",
+              "type": "string"
+            },
+            {
+              "key": "scope",
+              "value": "content.quran.read",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let tokenBody = {};",
+              "try { tokenBody = pm.response.json(); } catch {}",
+              "const ok = pm.response.code === 200 && typeof tokenBody.access_token === 'string' && tokenBody.access_token.length > 0;",
+              "if (ok) {",
+              "  pm.variables.set('readerRunToken', tokenBody.access_token);",
+              "} else {",
+              "  pm.execution.setNextRequest(null);",
+              "}",
+              "pm.test('OAuth issued an application token', () => pm.expect(ok).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 · Chapters",
+      "request": {
+        "url": "https://apis.quran.foundation/content/api/v4/chapters",
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "string"
+          },
+          {
+            "key": "x-auth-token",
+            "value": "{{readerRunToken}}",
+            "type": "string"
+          },
+          {
+            "key": "x-client-id",
+            "value": "{{QF_CLIENT_ID}}",
+            "type": "string"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.unset('readerRunToken');",
+              "pm.test('114 chapters', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().chapters.length).to.equal(114);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

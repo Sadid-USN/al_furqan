@@ -281,3 +281,29 @@ test("production uses the documented server token endpoint and granular chapter 
     code: "invalid_client",
   });
 });
+
+test("listening reminder only returns the requested verse and matching edition", async () => {
+  const get = async (path: string) =>
+    path === "resources/translations"
+      ? { translations: [{ id: 12, language_name: "english", name: "Demo" }] }
+      : {
+          verse: {
+            verse_key: "7:204",
+            text_uthmani: "Sample",
+            translations: [{ resource_id: 12, text: "Test" }],
+          },
+        };
+  assert.equal((await reader(get, "reminder/en")).translation, "Test");
+  await assert.rejects(reader(get, "reminder/ru"), Problem);
+  await assert.rejects(
+    reader(
+      async (path) =>
+        path.startsWith("resources")
+          ? get(path)
+          : { verse: { verse_key: "7:203" } },
+      "reminder/en",
+    ),
+    Problem,
+  );
+  await assert.rejects(reader(get, "reminder/en/other"), Problem);
+});

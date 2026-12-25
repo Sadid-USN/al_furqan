@@ -2,167 +2,76 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../common/al_frurqan_loader.dart';
 import '../../../core/reader/design.dart';
+import '../../../core/localization.dart';
 import '../../domain/reader/audio.dart';
 import '../../domain/reader/reader.dart';
 import 'audio_bloc.dart';
 import 'reader_bloc.dart';
-import 'paper.dart';
+import 'failure_label.dart';
+import 'voice_sheet.dart';
+import 'edition_sheet.dart';
+import 'chapter_sheet.dart';
+import 'settings_page.dart';
+
+part 'audio_controls.dart';
+
+void playVerse(
+  BuildContext context,
+  Voice voice, {
+  Verse? startAt,
+  bool only = false,
+}) {
+  final leaf = context.read<QuranReaderBloc>().state.current;
+  final refs = leaf?.refs;
+  if (refs == null || refs.isEmpty) return;
+  final index = startAt == null ? 0 : refs.indexOf(startAt);
+  if (index < 0) return;
+  context.read<QuranAudioBloc>().add(
+    only
+        ? Listen([refs[index]], voice, 0)
+        : Listen(refs, voice, index, page: leaf?.number),
+  );
+}
 
 Future<void> showChoices(
   BuildContext context,
   Menu type, {
   ValueChanged<int>? go,
+  Verse? startAt,
+  bool only = false,
 }) async {
   final bloc = context.read<QuranReaderBloc>();
   bloc
     ..add(const Pin(true))
     ..add(Browse(type));
+  final editions = type == Menu.translation || type == Menu.tafsir;
   try {
-    await showModalBottomSheet<void>(
+    final voice = await showModalBottomSheet<Voice>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => FractionallySizedBox(
-        heightFactor: R.sheet,
-        child: ChoiceSheet(type: type, go: go),
+      backgroundColor: context.paper.page,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(R.corner)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      builder: (c) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+        child: type == Menu.chapters
+            ? ChapterSheet(go: go!)
+            : editions
+            ? EditionSheet(type: type)
+            : const VoiceSheet(),
       ),
     );
+    if (context.mounted && type == Menu.voice && voice != null) {
+      bloc.add(SelectVoice(voice));
+      playVerse(context, voice, startAt: startAt, only: only);
+    }
   } finally {
     if (!bloc.isClosed) bloc.add(const Pin(false));
-  }
-}
-
-class ChoiceSheet extends StatelessWidget {
-  const ChoiceSheet({super.key, required this.type, this.go});
-  final Menu type;
-  final ValueChanged<int>? go;
-  @override
-  Widget build(BuildContext context) {
-    final b = context.watch<QuranReaderBloc>();
-    final s = b.state;
-    final audio = context.read<QuranAudioBloc>();
-    final list = s.filtered;
-    final isChapters = type == Menu.chapters;
-    final isVoice = type == Menu.voice;
-    final count = isChapters
-        ? list.length
-        : isVoice
-        ? s.voices.length
-        : s.editions.length;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(R.l),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    context.t(type.name),
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                IconButton(
-                  tooltip: context.t('close'),
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-            if (isChapters) ...[
-              TextField(
-                decoration: InputDecoration(
-                  hintText: context.t('search'),
-                  prefixIcon: const Icon(Icons.search),
-                ),
-                onChanged: (q) => b.add(Lookup(q)),
-              ),
-              if (s.position.marks.isNotEmpty)
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      Text(context.t('marks')),
-                      for (final n in (s.position.marks.toList()..sort()))
-                        TextButton(
-                          onPressed: () {
-                            Navigator.pop(context);
-                            go!(n);
-                          },
-                          child: Text('$n'),
-                        ),
-                    ],
-                  ),
-                ),
-            ] else if (!isVoice)
-              Text(context.t('downloadText')),
-            Expanded(
-              child: s.browsing || s.menu != type || s.menuError != null
-                  ? LoadStatus(
-                      error: s.menuError,
-                      retry: () => b.add(Browse(type)),
-                    )
-                  : count == 0
-                  ? Center(child: Text(context.t('empty')))
-                  : ListView.builder(
-                      itemCount: count,
-                      itemBuilder: (c, i) {
-                        if (isChapters) {
-                          final chapter = list[i];
-                          return ListTile(
-                            leading: Text('${chapter.number}'),
-                            title: Text('${chapter.name} · ${chapter.english}'),
-                            subtitle: Text(chapter.meaning),
-                            trailing: Text('${chapter.start}'),
-                            onTap: () {
-                              Navigator.pop(context);
-                              go!(chapter.start);
-                            },
-                          );
-                        }
-                        if (isVoice) {
-                          final voice = s.voices[i];
-                          return ListTile(
-                            title: Text(voice.name),
-                            selected: voice == s.position.voice,
-                            onTap: () {
-                              b.add(SelectVoice(voice));
-                              Navigator.pop(context);
-                              if (s.current != null) {
-                                audio.add(Listen(s.current!.refs, voice, 0));
-                              }
-                            },
-                          );
-                        }
-                        final edition = s.editions[i];
-                        return ListTile(
-                          title: Text(edition.name),
-                          subtitle: edition.language.isEmpty
-                              ? null
-                              : Text(edition.language),
-                          trailing: Icon(
-                            Icons.download_outlined,
-                            semanticLabel: context.t('choose'),
-                          ),
-                          selected: edition == s.position.edition,
-                          onTap: () {
-                            b.add(SelectEdition(edition));
-                            Navigator.pop(context);
-                          },
-                        );
-                      },
-                    ),
-            ),
-            if (isChapters)
-              Text(
-                context.t('credit'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-          ],
-        ),
-      ),
-    );
   }
 }
 
@@ -179,7 +88,7 @@ class JumpDialog extends HookWidget {
     }
 
     return AlertDialog(
-      title: Text(context.t('position')),
+      title: Text(LocaleKeys.position.tr(context: context)),
       content: Form(
         key: form,
         child: TextFormField(
@@ -198,9 +107,12 @@ class JumpDialog extends HookWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(context.t('close')),
+          child: Text(LocaleKeys.close.tr(context: context)),
         ),
-        FilledButton(onPressed: submit, child: Text(context.t('go'))),
+        FilledButton(
+          onPressed: submit,
+          child: Text(LocaleKeys.go.tr(context: context)),
+        ),
       ],
     );
   }
@@ -221,9 +133,9 @@ class ReaderControls extends StatelessWidget {
         : refs.map((v) => state.chapters[v.surah - 1].name).toSet().join(' · ');
     final juz = [
       if (leaf != null && leaf.juz.isNotEmpty)
-        "${context.t('juz')} ${leaf.juz.join('–')}",
+        "${LocaleKeys.juz.tr(context: context)} ${leaf.juz.join('–')}",
       if (leaf != null && leaf.hizb.isNotEmpty)
-        "${context.t('hizb')} ${leaf.hizb.join('–')}",
+        "${LocaleKeys.hizb.tr(context: context)} ${leaf.hizb.join('–')}",
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.all(R.s),
@@ -233,7 +145,7 @@ class ReaderControls extends StatelessWidget {
             child: Row(
               children: [
                 Tool(
-                  'chapters',
+                  LocaleKeys.chapters,
                   Icons.menu_book_outlined,
                   () => showChoices(context, Menu.chapters, go: go),
                 ),
@@ -258,12 +170,17 @@ class ReaderControls extends StatelessWidget {
                   ),
                 ),
                 Tool(
-                  'theme',
+                  LocaleKeys.settings,
+                  Icons.settings_outlined,
+                  () => showReaderSettings(context),
+                ),
+                Tool(
+                  LocaleKeys.theme,
                   p.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
                   () => b.add(ToggleTheme()),
                 ),
                 Tool(
-                  'bookmark',
+                  LocaleKeys.bookmark,
                   p.marks.contains(p.page)
                       ? Icons.bookmark
                       : Icons.bookmark_outline,
@@ -284,33 +201,62 @@ class ReaderControls extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const AudioControls(),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      Divider(
+                        height: R.rule,
+                        color: context.colors.outline,
+                        indent: R.m,
+                        endIndent: R.m,
+                      ),
+                      Wrap(
+                        alignment: WrapAlignment.spaceEvenly,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Tool(
-                            'next',
-                            Icons.chevron_left,
-                            p.page < Mushaf.last ? () => go(p.page + 1) : null,
-                          ),
-                          Flexible(
-                            child: TextButton(
-                              onPressed: () async {
-                                b.add(const Pin(true));
-                                final n = await showDialog<int>(
-                                  context: context,
-                                  builder: (_) => const JumpDialog(),
-                                );
-                                if (!context.mounted) return;
-                                b.add(const Pin(false));
-                                if (n != null) go(n);
-                              },
-                              child: Text('${context.t('page')} ${p.page}'),
+                          TextButton.icon(
+                            onPressed: leaf == null
+                                ? null
+                                : () => b.add(Flip()),
+                            icon: const Icon(Icons.layers_outlined),
+                            label: Text(
+                              (p.back ? LocaleKeys.original : LocaleKeys.flip)
+                                  .tr(context: context),
+                              textAlign: TextAlign.center,
                             ),
                           ),
-                          Tool(
-                            'prev',
-                            Icons.chevron_right,
-                            p.page > Mushaf.first ? () => go(p.page - 1) : null,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Tool(
+                                LocaleKeys.next,
+                                Icons.chevron_left,
+                                p.page < Mushaf.last
+                                    ? () => go(p.page + 1)
+                                    : null,
+                              ),
+                              Flexible(
+                                child: TextButton(
+                                  onPressed: () async {
+                                    b.add(const Pin(true));
+                                    final n = await showDialog<int>(
+                                      context: context,
+                                      builder: (_) => const JumpDialog(),
+                                    );
+                                    if (!context.mounted) return;
+                                    b.add(const Pin(false));
+                                    if (n != null) go(n);
+                                  },
+                                  child: Text(
+                                    '${LocaleKeys.page.tr(context: context)} ${p.page}',
+                                  ),
+                                ),
+                              ),
+                              Tool(
+                                LocaleKeys.prev,
+                                Icons.chevron_right,
+                                p.page > Mushaf.first
+                                    ? () => go(p.page - 1)
+                                    : null,
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -351,7 +297,7 @@ class Panel extends StatelessWidget {
               end: Alignment.bottomCenter,
               colors: [
                 Color.alphaBlend(
-                  context.colors.primary.withAlpha(35),
+                  context.colors.primary.withAlpha(16),
                   context.colors.surface,
                 ),
                 context.colors.surface,
@@ -372,154 +318,12 @@ class Tool extends StatelessWidget {
   final VoidCallback? action;
   @override
   Widget build(BuildContext context) {
-    if (const {'play', 'pause', 'resume'}.contains(label)) {
-      return IconButton.filled(
-        onPressed: action,
-        tooltip: context.t(label),
-        icon: Icon(icon),
-        style: IconButton.styleFrom(minimumSize: const Size.square(R.touch)),
-      );
-    }
     return IconButton(
-      tooltip: context.t(label),
+      tooltip: label.tr(context: context),
       onPressed: action,
       icon: Icon(icon),
       color: context.paper.gold,
       constraints: const BoxConstraints(minWidth: R.touch, minHeight: R.touch),
-    );
-  }
-}
-
-class AudioControls extends StatelessWidget {
-  const AudioControls({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final audio = context.watch<QuranAudioBloc>();
-    final a = audio.state;
-    final reader = context.watch<QuranReaderBloc>();
-    final p = reader.state.position;
-    final refs = reader.state.current?.refs;
-    final track = a.recording;
-    final playing = a.status == Playback.playing;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (a.error != null)
-          Text(
-            context.t(a.error!.name),
-            style: TextStyle(color: context.colors.error),
-          ),
-        if (track != null) ...[
-          Text(
-            '${context.t('credit')} · ${track.voice.name} · ${track.ref.key}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const PlaybackSlider(),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Tool(
-                'previousVerse',
-                Icons.skip_previous,
-                a.index > 0
-                    ? () => audio.add(Listen(a.queue, track.voice, a.index - 1))
-                    : null,
-              ),
-              Tool(
-                'repeat',
-                a.repeat ? Icons.repeat_one_on : Icons.repeat_one,
-                () => audio.add(Repeat()),
-              ),
-              TextButton(
-                onPressed: () => audio.add(
-                  Speed(
-                    R.speeds[(R.speeds.indexOf(a.speed) + 1) % R.speeds.length],
-                  ),
-                ),
-                child: Text(
-                  '${a.speed}×',
-                  semanticsLabel: '${context.t('speed')} ${a.speed}',
-                ),
-              ),
-              if (a.saving)
-                const CircularProgressIndicator()
-              else
-                Tool(
-                  a.saved == track ? 'saved' : 'download',
-                  a.saved == track ? Icons.download_done : Icons.download,
-                  () => audio.add(SaveAudio()),
-                ),
-              Tool(
-                'nextVerse',
-                Icons.skip_next,
-                a.index + 1 < a.queue.length
-                    ? () => audio.add(Listen(a.queue, track.voice, a.index + 1))
-                    : null,
-              ),
-            ],
-          ),
-        ],
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            Tool(
-              'chooseVoice',
-              Icons.headphones,
-              refs == null ? null : () => showChoices(context, Menu.voice),
-            ),
-            if (a.status == Playback.loading)
-              const CircularProgressIndicator()
-            else
-              Tool(
-                playing
-                    ? 'pause'
-                    : track == null
-                    ? 'play'
-                    : 'resume',
-                playing ? Icons.pause : Icons.play_arrow,
-                () {
-                  if (track != null && a.status != Playback.failed) {
-                    audio.add(PauseResume());
-                  } else if (p.voice == null) {
-                    showChoices(context, Menu.voice);
-                  } else if (refs != null) {
-                    audio.add(Listen(refs, p.voice!, 0));
-                  }
-                },
-              ),
-            Flexible(
-              child: TextButton.icon(
-                onPressed: refs == null ? null : () => reader.add(Flip()),
-                icon: const Icon(Icons.layers_outlined),
-                label: Text(context.t(p.back ? 'original' : 'flip')),
-              ),
-            ),
-          ],
-        ),
-        const Divider(height: R.rule),
-      ],
-    );
-  }
-}
-
-class PlaybackSlider extends HookWidget {
-  const PlaybackSlider({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final audio = context.read<QuranAudioBloc>();
-    final time = useStream(audio.player.position).data ?? Duration.zero;
-    final duration = audio.player.duration?.inMilliseconds ?? 0;
-    if (duration <= 0) return const SizedBox.shrink();
-    return Semantics(
-      label: context.t('seek'),
-      child: Slider(
-        value: time.inMilliseconds.clamp(0, duration).toDouble(),
-        max: duration.toDouble(),
-        onChanged: (value) =>
-            audio.add(Seek(Duration(milliseconds: value.round()))),
-      ),
     );
   }
 }

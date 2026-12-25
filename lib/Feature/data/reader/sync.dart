@@ -62,7 +62,13 @@ Json parseDelta(String raw, Resource r) => checked(() {
         identifier(row['word_id']);
         requiredText(row['text']);
       }
-      if (kind == 'translation' || kind == 'tafsir') requiredText(row['text']);
+      if (kind == 'tafsir' && (row['text'] == null || row['text'] == '')) {
+        identifier(row['group_tafsir_id']);
+        reference(row['group_verse_key_from']);
+        reference(row['group_verse_key_to']);
+      } else if (kind == 'translation' || kind == 'tafsir') {
+        requiredText(row['text']);
+      }
       if (kind == 'audio_file' && row['recitation_id'] != r.id) {
         throw Failure.invalid;
       }
@@ -146,6 +152,14 @@ class ContentSync {
         .toList();
   }
 
+  Future<bool> available(Resource resource) => store.access((db) async {
+    final rows = await db.rawQuery(
+      'SELECT 1 FROM checkpoints c WHERE scope=? AND EXISTS (SELECT 1 FROM resources r WHERE r.scope=c.scope)',
+      [scope(resource)],
+    );
+    return rows.isNotEmpty;
+  });
+
   Future<int> wordCount(Verse ref) async {
     final values = await store.access(
       (db) => db.query(
@@ -163,21 +177,56 @@ class ContentSync {
         .length;
   }
 
-  Future<Leaf?> page(int n) async {
+  Future<Leaf?> page(int n, {Resource edition = layout}) async {
     final records = await store.access(
       (db) => db.rawQuery(
         'SELECT m.payload AS layout,w.payload AS word FROM resources m LEFT JOIN resources w ON w.scope=? AND w.kind=? AND w.k=CAST(m.link AS TEXT) WHERE m.scope=? AND m.kind=? AND m.loc=?',
-        [scope(core), 'word', scope(layout), 'mushaf_word', n],
+        [scope(core), 'word', scope(edition), 'mushaf_word', n],
       ),
     );
     if (records.isEmpty || records.any((r) => r['word'] == null)) return null;
-    final lines = await rows(layout, 'mushaf_line', n);
+    final lines = await rows(edition, 'mushaf_line', n);
+    // Content Sync supplies the line placement, often without a text field.
+    // Use the complete first ayah of this same edition, excluding its marker.
+    final emptyOpenings = lines.where(
+      (line) => line['line_type'] == 'bismillah' && line['text'] == null,
+    );
+    if (n != Mushaf.first && emptyOpenings.isNotEmpty) {
+      final first = await page(Mushaf.first, edition: edition);
+      if (first != null) {
+        final text = openingText(first);
+        for (final row in emptyOpenings) {
+          row['text'] = text;
+        }
+      }
+    }
     final divisions = <String, List<Json>>{
       for (final name in ['juz', 'hizb']) name: await rows(core, name),
     };
-    return Isolate.run(() => assemble(n, records, lines, divisions));
+    return _assembleInBackground(n, records, lines, divisions, edition.id);
   }
 }
+
+String openingText(Leaf first) {
+  const ref = (surah: 1, ayah: 1);
+  final words = first.words.takeWhile((w) => w.ref == ref).toList();
+  if (first.number != Mushaf.first ||
+      words.length < 2 ||
+      words.first.position != 1 ||
+      !words.last.end) {
+    throw Failure.invalid;
+  }
+  return words.where((w) => !w.end).map((w) => w.text).join(' ');
+}
+
+// Keep the isolate closure outside the query scope so it cannot capture SQLite.
+Future<Leaf> _assembleInBackground(
+  int n,
+  List<Map<String, Object?>> records,
+  List<Json> lines,
+  Map<String, List<Json>> divisions,
+  int mushaf,
+) => Isolate.run(() => assemble(n, records, lines, divisions, mushaf: mushaf));
 
 Future<void> applyDelta(
   Transaction txn,
@@ -217,7 +266,8 @@ Future<void> applyDelta(
       await batch.commit(noResult: true);
     }
   }
-  if ((r == core || r == layout) && (delta['changes'] as List).isNotEmpty) {
+  if ((r == core || r.group == 'mushafs') &&
+      (delta['changes'] as List).isNotEmpty) {
     final prefix = key.substring(
       0,
       key.length - r.group.length - r.id.toString().length - 1,
@@ -250,7 +300,7 @@ Future<void> applyDelta(
         expected.entries.any((e) => byKind[e.key] != e.value)) {
       throw Failure.invalid;
     }
-    if (r == layout) {
+    if (r.group == 'mushafs') {
       final pages = await txn.rawQuery(
         "SELECT COUNT(DISTINCT loc) FROM resources WHERE scope=? AND kind='mushaf_word' AND loc BETWEEN 1 AND ?",
         [key, Mushaf.last],
@@ -269,8 +319,9 @@ Leaf assemble(
   int n,
   List<Map<String, Object?>> records,
   List<Json> lines,
-  Map<String, List<Json>> divisions,
-) => checked(() {
+  Map<String, List<Json>> divisions, {
+  int mushaf = Mushaf.id,
+}) => checked(() {
   final refs = <int, Verse>{};
   final words = records.map((record) {
     final w = jsonDecode(record['word'] as String) as Json;
@@ -293,21 +344,26 @@ Leaf assemble(
   for (var i = 0; i < words.length; i++) {
     if (words[i]['order'] != i + 1) throw Failure.invalid;
   }
-  return decodePage({
-    'page': n,
-    'mushaf': Mushaf.id,
-    'total_words': words.length,
-    'words': words,
-    'lines': lines
-        .where(
-          (l) =>
-              l['line_type'] == 'surah_name' ||
-              l['line_type'] == 'bismillah' && l['text'] != null,
-        )
-        .toList(),
-    for (final e in divisions.entries)
-      e.key: divisionNumbers(e.key, e.value, refs),
-  }, n);
+  return decodePage(
+    {
+      'page': n,
+      'mushaf': mushaf,
+      'total_words': words.length,
+      'words': words,
+      'lines': lines
+          .where(
+            (l) =>
+                l['line_type'] == 'surah_name' ||
+                l['line_type'] == 'center' ||
+                l['line_type'] == 'bismillah' && l['text'] != null,
+          )
+          .toList(),
+      for (final e in divisions.entries)
+        e.key: divisionNumbers(e.key, e.value, refs),
+    },
+    n,
+    mushaf: mushaf,
+  );
 });
 
 List<int> divisionNumbers(String kind, List<Json> rows, Map<int, Verse> refs) =>
@@ -359,13 +415,13 @@ extension OfflineIndex on ContentSync {
     ];
   }
 
-  Future<List<Chapter>?> chapters() async {
+  Future<List<Chapter>?> chapters({Resource edition = layout}) async {
     final chapters = await rows(core, 'chapter');
     if (chapters.isEmpty) return null;
     final ranges = await store.access(
       (db) => db.rawQuery(
         "SELECT w.loc AS chapter,MIN(m.loc) AS first,MAX(m.loc) AS last FROM resources w JOIN resources m ON w.k=CAST(m.link AS TEXT) WHERE w.scope=? AND w.kind='word' AND m.scope=? AND m.kind='mushaf_word' GROUP BY w.loc",
-        [scope(core), scope(layout)],
+        [scope(core), scope(edition)],
       ),
     );
     if (ranges.length != Mushaf.surahs) return null;

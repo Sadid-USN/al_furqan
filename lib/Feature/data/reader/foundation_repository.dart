@@ -20,7 +20,9 @@ class FoundationRepository implements ReaderRepository, ReaderUpdates {
     this.store, {
     this.sync,
     Stream<Object>? reconnect,
-  }) {
+  }) : _layout = sync == null
+           ? layout // The page-only API serves Uthmani Hafs.
+           : (group: layout.group, id: Mushaf.defaultId) {
     _network = reconnect?.listen(
       (_) => refresh(),
       onError: (Object _) => refresh(),
@@ -31,6 +33,90 @@ class FoundationRepository implements ReaderRepository, ReaderUpdates {
   final ReaderStore store;
   final ContentSync? sync;
   String get _base => api.client.options.baseUrl;
+  Resource _layout;
+  String get _layoutKey => 'qf:mushaf:$_base';
+  @override
+  int get selectedMushaf => _layout.id;
+
+  @override
+  Future<void> selectMushaf(int id, int page) async {
+    if (!Mushaf.supported.contains(id) || !Mushaf.valid(page)) {
+      throw Failure.invalid;
+    }
+    final s = sync ?? (throw Failure.configuration);
+    final target = (group: layout.group, id: id);
+    for (final r in [core, target]) {
+      if (!await s.available(r)) await s.ensure(r);
+    }
+    final loaded = await s.page(page, edition: target);
+    if (loaded == null) throw Failure.unavailable;
+    final current = await s.page(page, edition: _layout);
+    if (current != null &&
+        (current.refs.first != loaded.refs.first ||
+            current.refs.last != loaded.refs.last)) {
+      throw Failure.invalid;
+    }
+    await store.write(_layoutKey, id.toString());
+    _layout = target;
+    if (!_closed) _revisions.add(null);
+  }
+
+  @override
+  Future<int> cacheBytes({bool clear = false}) async {
+    final s = sync ?? (throw Failure.configuration);
+    if (clear) {
+      await downloadedEditions(false);
+      await downloadedEditions(true);
+    }
+    return s.store.cacheBytes(clear: clear);
+  }
+
+  String _metadata(Resource r) => 'qf:edition:${sync!.scope(r)}';
+  Future<void> _remember(Edition e, Resource r) async {
+    final key = _metadata(r);
+    final value = jsonEncode({'name': e.name, 'language': e.language});
+    if (await store.read(key) != value) await store.write(key, value);
+  }
+
+  @override
+  Future<List<Edition>> downloadedEditions(bool tafsir) async {
+    final s = sync;
+    if (s == null) return [];
+    final group = tafsir ? 'tafsirs' : 'translations';
+    final result = <Edition>[];
+    for (final r in await s.tracked()) {
+      if (r.group != group || !await s.available(r)) continue;
+      final raw = await store.read(_metadata(r));
+      if (raw != null) {
+        result.add(
+          checked(() {
+            final m = jsonDecode(raw) as Json;
+            return (
+              id: r.id.toString(),
+              name: requiredText(m['name']),
+              language: requiredText(m['language']),
+              tafsir: tafsir,
+            );
+          }),
+        );
+      } else {
+        // Older installations only held display metadata in the catalog.
+        final cached = await store.read('online:$_base$group');
+        if (cached == null) continue;
+        final list = await _parse(
+          cached,
+          (json) => decodeEditions(json, tafsir),
+        );
+        final e = list.where((e) => e.id == r.id.toString()).firstOrNull;
+        if (e != null) {
+          await _remember(e, r);
+          result.add(e);
+        }
+      }
+    }
+    return result;
+  }
+
   Timer? _retry;
   bool _closed = false;
   Future<void>? _refresh;
@@ -43,7 +129,7 @@ class FoundationRepository implements ReaderRepository, ReaderUpdates {
     _retry?.cancel();
     var wait = const Duration(hours: 6);
     try {
-      for (final resource in {core, layout, ...await s.tracked()}) {
+      for (final resource in {core, _layout, ...await s.tracked()}) {
         if (_closed) return;
         try {
           await s.ensure(resource);
@@ -65,9 +151,24 @@ class FoundationRepository implements ReaderRepository, ReaderUpdates {
   @override
   Future<Position> restore() async {
     final p = await store.restore();
+    final id = int.tryParse(await store.read(_layoutKey) ?? '');
+    if (id != null && Mushaf.supported.contains(id)) {
+      _layout = (group: layout.group, id: id);
+    }
     unawaited(refresh());
     if (await store.read('qf:origin') != _base) {
       return p.copyWith(voice: null, edition: null);
+    }
+    final active = p.edition;
+    final savedId = int.tryParse(active?.id ?? '');
+    if (active != null && savedId != null && sync != null) {
+      final r = (
+        group: active.tafsir ? 'tafsirs' : 'translations',
+        id: savedId,
+      );
+      if (await sync!.available(r) && await store.read(_metadata(r)) == null) {
+        await _remember(active, r);
+      }
     }
     return p;
   }
@@ -95,20 +196,63 @@ class FoundationRepository implements ReaderRepository, ReaderUpdates {
   }
 
   @override
+  Future<ListeningVerse> listeningVerse(String locale) {
+    final language = switch (locale) {
+      'en' => 'english',
+      'ru' => 'russian',
+      _ => throw Failure.unavailable,
+    };
+    return _load('reminder/$locale', (data) {
+      if (data['key'] != '7:204' || data['language'] != language) {
+        throw Failure.invalid;
+      }
+      identifier(data['id']);
+      return (
+        arabic: requiredText(data['arabic']),
+        translation: requiredText(data['translation']),
+        edition: requiredText(data['edition']),
+      );
+    });
+  }
+
+  @override
   Future<Leaf> page(int number) async {
     if (!Mushaf.valid(number)) throw Failure.invalid;
-    return await sync?.page(number) ??
-        await _load('pages/$number', (json) => decodePage(json, number));
+    final active = _layout;
+    final leaf = await sync?.page(number, edition: active);
+    if (leaf != null) return leaf;
+    if (active != layout) {
+      // A fresh install can request its first page while bootstrap is running.
+      // Share the same sync operations with refresh and adjacent pages.
+      final s = sync ?? (throw Failure.configuration);
+      for (final r in [core, active]) {
+        if (!await s.available(r)) await s.ensure(r);
+      }
+      return await s.page(number, edition: active) ??
+          (throw Failure.unavailable);
+    }
+    return _load('pages/$number', (json) => decodePage(json, number));
   }
 
   @override
   Future<List<Chapter>> chapters() async =>
-      await sync?.chapters() ?? await _load('chapters', decodeChapters);
+      await sync?.chapters(edition: _layout) ??
+      await _load('chapters', decodeChapters);
   @override
-  Future<List<Edition>> editions(bool tafsir) => _load(
-    tafsir ? 'tafsirs' : 'translations',
-    (json) => decodeEditions(json, tafsir),
-  );
+  Future<List<Edition>> editions(bool tafsir) async {
+    final group = tafsir ? 'tafsirs' : 'translations';
+    final list = await _load(group, (json) => decodeEditions(json, tafsir));
+    final s = sync;
+    if (s != null) {
+      for (final r in await s.tracked()) {
+        if (r.group != group || !await s.available(r)) continue;
+        final e = list.where((e) => e.id == r.id.toString()).firstOrNull;
+        if (e != null) await _remember(e, r);
+      }
+    }
+    return list;
+  }
+
   @override
   Future<List<Voice>> voices(Verse ref) => _load('recitations', decodeVoices);
 
@@ -136,11 +280,13 @@ class FoundationRepository implements ReaderRepository, ReaderUpdates {
       edition.tafsir ? 'tafsir' : 'translation',
       chapter,
     );
-    return decodeNotes(
+    final notes = decodeNotes(
       {'group': r.group, 'id': r.id, 'rows': rows},
       info,
       edition,
     );
+    await _remember(edition, r);
+    return notes;
   }
 
   @override

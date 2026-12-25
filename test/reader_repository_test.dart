@@ -26,6 +26,27 @@ class Store implements ReaderStore {
 }
 
 void main() {
+  test('a final heading belongs to the page but its ayahs do not', () {
+    final page = envelope(fixture(3));
+    final words = page['words'] as List;
+    words.removeRange(words.length - 4, words.length);
+    page['total_words'] = words.length;
+    final title = {
+      'line_number': 15,
+      'line_type': 'surah_name',
+      'surah_number': 3,
+    };
+    page['lines'] = [title];
+    final leaf = decodePage(page, 3);
+    expect(leaf.titles, {15: 3});
+    expect(leaf.refs.last.surah, 2);
+    title['surah_number'] = 4;
+    expect(() => decodePage(page, 3), throwsA(Failure.invalid));
+    title['surah_number'] = 3;
+    words.last['char_type_name'] = 'word';
+    expect(() => decodePage(page, 3), throwsA(Failure.invalid));
+  });
+
   late Store store;
   late FoundationApi api;
   late FoundationRepository repo;

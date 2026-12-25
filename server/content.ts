@@ -130,6 +130,7 @@ export function foundation(
 }
 type Get = ReturnType<typeof foundation>;
 const mushaf = 4;
+const kfgqpcHafs = 5;
 async function sync(get: Get, group: string, id: number, checkpoint: string) {
   const params = new URLSearchParams({
     resources: group + ":" + id,
@@ -214,7 +215,7 @@ export async function reader(
     const [, group, num] = match;
     if (
       (group === "quran_core" && num !== "1") ||
-      (group === "mushafs" && Number(num) !== mushaf)
+      (group === "mushafs" && ![mushaf, kfgqpcHafs].includes(Number(num)))
     )
       throw new Problem(404);
     try {
@@ -224,6 +225,50 @@ export async function reader(
         return sync(get, group, +num, "");
       throw e;
     }
+  }
+  if (path === "reminder/en" || path === "reminder/ru") {
+    const language = path === "reminder/ru" ? "russian" : "english";
+    const { translations } = await get("resources/translations");
+    requireValue(Array.isArray(translations));
+    const edition = translations.find(
+      (t) =>
+        t?.language_name === language &&
+        Number.isSafeInteger(t.id) &&
+        t.id > 0 &&
+        typeof t.name === "string" &&
+        t.name.trim(),
+    );
+    if (!edition) throw new Problem(404);
+    const key = "7:204";
+    const { verse } = await get(
+      "verses/by_key/" +
+        key +
+        "?fields=text_uthmani&translations=" +
+        edition.id,
+    );
+    requireValue(
+      verse?.verse_key === key &&
+        typeof verse.text_uthmani === "string" &&
+        verse.text_uthmani.trim() &&
+        Array.isArray(verse.translations),
+    );
+    const matches = verse.translations.filter(
+      (t: Row) => t?.resource_id === edition.id,
+    );
+    requireValue(
+      matches.length === 1 &&
+        typeof matches[0].text === "string" &&
+        matches[0].text.trim() &&
+        !matches[0].text.includes("<"),
+    );
+    return {
+      key,
+      language,
+      arabic: verse.text_uthmani,
+      translation: matches[0].text,
+      edition: edition.name,
+      id: edition.id,
+    };
   }
   if (["translations", "tafsirs", "recitations"].includes(path)) {
     const result = await get("resources/" + path);

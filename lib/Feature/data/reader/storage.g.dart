@@ -26,6 +26,7 @@ SavedReader _$SavedReaderFromJson(Map<String, dynamic> json) => SavedReader(
     ($jsonValue) => (
       id: ($jsonValue['id'] as num).toInt(),
       name: $jsonValue['name'] as String,
+      style: $jsonValue['style'] as String?,
     ),
   ),
 );
@@ -50,6 +51,7 @@ Map<String, dynamic> _$SavedReaderToJson(SavedReader instance) =>
           : <String, dynamic>{
               'id': instance.voice!.id,
               'name': instance.voice!.name,
+              'style': instance.voice!.style,
             },
     };
 

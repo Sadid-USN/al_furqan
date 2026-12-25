@@ -75,6 +75,19 @@ class SqliteStore implements ReaderStore {
     }
   }
 
+  Future<int> cacheBytes({bool clear = false}) => access(
+    (db) => db.transaction((txn) async {
+      if (clear) {
+        await txn.delete('online');
+        return 0;
+      }
+      final rows = await txn.rawQuery(
+        'SELECT SUM(length(CAST(value AS BLOB))) FROM online',
+      );
+      return Sqflite.firstIntValue(rows) ?? 0;
+    }),
+  );
+
   @override
   Future<String?> read(String key) => access((db) async {
     final online = key.startsWith('online:');

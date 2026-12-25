@@ -7,6 +7,7 @@ import 'package:al_furqan/Feature/data/reader/storage.dart';
 import 'package:al_furqan/Feature/data/reader/sync.dart';
 import 'package:al_furqan/Feature/domain/reader/reader.dart';
 import 'package:al_furqan/core/reader/foundation.dart';
+import 'package:al_furqan/core/localization.dart';
 import 'package:al_furqan/main.dart' show MyApp;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -18,6 +19,7 @@ import 'synthetic.dart';
 Future<void> main() async {
   if (!kDebugMode) throw StateError('Debug only');
   WidgetsFlutterBinding.ensureInitialized();
+  await EasyLocalization.ensureInitialized();
   final db = SqliteStore(path: inMemoryDatabasePath);
   final dio = Dio(BaseOptions(baseUrl: 'https://demo.invalid/reader/prelive/'));
   dio.interceptors.add(

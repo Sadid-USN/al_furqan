@@ -1,9 +1,6 @@
-import 'dart:convert';
-
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../common/assets.dart';
+import '../localization.dart';
 
 abstract final class R {
   static const xs = 4.0, s = 8.0, m = 12.0, l = 16.0, xl = 24.0, xxl = 32.0;
@@ -13,21 +10,27 @@ abstract final class R {
       corner = 26.0,
       icon = 22.0,
       body = 18.0;
+  static const playSize = 56.0, thumb = 6.0, trackHeight = 3.0;
+  static const loaderSize = 96.0, loaderTurn = Duration(milliseconds: 1800);
   static const flip = Duration(milliseconds: 420),
       turn = Duration(milliseconds: 250),
       autoHide = Duration(seconds: 3);
   static const perspective = .0012,
       lineHeight = 1.78,
-      arabic = 43.5,
+      mushafLineHeight = 1.69,
       canvas = 640.0,
-      sheet = .7;
+      editionSheet = .86,
+      handle = 40.0,
+      emblem = 76.0,
+      compactSheet = 280.0;
   // Optical offsets in em for the bundled Amiri Quran font.
-  static const titleLift = .41, verseLift = .2, maxLineRatio = .132;
+  static const verseLift = .2, maxLineRatio = .12, maxPageInset = .09;
   static const folio = 14.0,
-      markScale = .85,
-      markText = .49,
-      lineGap = .17,
-      bannerHeight = .79,
+      markScale = 1.10,
+      markText = .46,
+      lineGap = .14,
+      bannerHeight = .89,
+      bannerText = 1.25,
       textHeight = 1.52,
       zoom = 4.0;
   static const speeds = [.75, 1.0, 1.25, 1.5];
@@ -79,6 +82,7 @@ ThemeData readingTheme(bool dark) {
         brightness: dark ? Brightness.dark : Brightness.light,
       ).copyWith(
         primary: Color(dark ? 0xff89cdff : 0xff285747),
+        onPrimary: Color(dark ? 0xff040b15 : 0xfffffefa),
         surface: Color(dark ? 0xff102439 : 0xfffefcf5),
         onSurface: Color(dark ? 0xfff1f7ff : 0xff202c26),
         onSurfaceVariant: Color(dark ? 0xffbed4ee : 0xff52635a),
@@ -93,7 +97,7 @@ ThemeData readingTheme(bool dark) {
       Paper(
         Color(dark ? 0xff0b1d33 : 0xfffffefa),
         Color(dark ? 0xff65bcff : 0xff007e60),
-        Color(dark ? 0xa1358ed9 : 0xcdc7efd8),
+        Color(dark ? 0x8559759f : 0x80a9c6eb),
         Color(dark ? 0xff040b15 : 0xfff0ebe1),
         Color(dark ? 0xfff1f7ff : 0xff090907),
         Color(dark ? 0xffbed4ee : 0xff626a79),
@@ -102,32 +106,35 @@ ThemeData readingTheme(bool dark) {
   );
 }
 
-class ReaderCopy {
-  const ReaderCopy(this.strings);
-
-  final Map<String, String> strings;
-
-  static Future<ReaderCopy> load() async {
-    final labels = jsonDecode(
-      await rootBundle.loadString(ReaderAssets.ru, cache: false),
-    ) as Map;
-    return ReaderCopy(labels.cast<String, String>());
-  }
-}
-
 extension ReaderContext on BuildContext {
-  ReaderCopy get copy => Localizations.of<ReaderCopy>(this, ReaderCopy)!;
-  String t(String key) => copy.strings[key]!;
+  String verseCount(int count) {
+    final String form;
+    if (locale == AppLocales.russian) {
+      form = switch (count % 100) {
+        >= 11 && <= 14 => LocaleKeys.verseMany,
+        _ => switch (count % 10) {
+          1 => LocaleKeys.verseOne,
+          2 || 3 || 4 => LocaleKeys.verseFew,
+          _ => LocaleKeys.verseMany,
+        },
+      };
+    } else {
+      form = count == 1 ? LocaleKeys.verseOne : LocaleKeys.verseMany;
+    }
+    return '$count ${form.tr(context: this)}';
+  }
+
+  String language(String name) {
+    final code = name
+        .split(',')
+        .first
+        .trim()
+        .toLowerCase()
+        .replaceAll(' ', '_');
+    final key = '${LocaleKeys.language}.$code';
+    return key.trExists(context: this) ? key.tr(context: this) : name;
+  }
+
   Paper get paper => Theme.of(this).extension<Paper>()!;
   ColorScheme get colors => Theme.of(this).colorScheme;
-}
-
-class ReaderDelegate extends LocalizationsDelegate<ReaderCopy> {
-  const ReaderDelegate();
-  @override
-  bool isSupported(Locale locale) => locale.languageCode == 'ru';
-  @override
-  Future<ReaderCopy> load(Locale locale) => ReaderCopy.load();
-  @override
-  bool shouldReload(ReaderDelegate old) => false;
 }
