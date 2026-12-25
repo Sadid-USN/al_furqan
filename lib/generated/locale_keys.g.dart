@@ -2,12 +2,14 @@
 
 // ignore_for_file: constant_identifier_names
 
-abstract class LocaleKeys {
+abstract class  LocaleKeys {
   static const appearanceLanguage = 'appearanceLanguage';
   static const mushafChoice = 'mushafChoice';
   static const standardHafs = 'standardHafs';
   static const madinahHafs = 'madinahHafs';
   static const mushafInfo = 'mushafInfo';
+  static const tajweed = 'tajweed';
+  static const tajweedUnavailable = 'tajweedUnavailable';
   static const loadMushaf = 'loadMushaf';
   static const cacheTitle = 'cacheTitle';
   static const cacheNote = 'cacheNote';
@@ -96,7 +98,6 @@ abstract class LocaleKeys {
   static const trySearch = 'trySearch';
   static const selected = 'selected';
   static const translationTab = 'translationTab';
-  static const credit = 'credit';
   static const chooseVoice = 'chooseVoice';
   static const downloadText = 'downloadText';
   static const checkText = 'checkText';
@@ -111,8 +112,6 @@ abstract class LocaleKeys {
   static const position = 'position';
   static const of = 'of';
   static const marks = 'marks';
-  static const surahHeading = 'surahHeading';
-  static const juzHeading = 'juzHeading';
   static const surahLabel = 'surahLabel';
   static const settings = 'settings';
   static const appLanguage = 'appLanguage';
@@ -200,4 +199,41 @@ abstract class LocaleKeys {
   static const language_vietnamese = 'language.vietnamese';
   static const language_yoruba = 'language.yoruba';
   static const language = 'language';
+  static const aboutApp = 'aboutApp';
+  static const aboutContent = 'aboutContent';
+  static const aboutOffline = 'aboutOffline';
+  static const pageRange = 'pageRange';
+  static const audioLibrary = 'audioLibrary';
+  static const noDownloads = 'noDownloads';
+  static const stopDownload = 'stopDownload';
+  static const removeSurah = 'removeSurah';
+  static const removeVoice = 'removeVoice';
+  static const deleteAudio = 'deleteAudio';
+  static const deleteVoice = 'deleteVoice';
+  static const partialAudio = 'partialAudio';
+  static const shareVerse = 'shareVerse';
+  static const cardLight = 'cardLight';
+  static const cardDark = 'cardDark';
+  static const shareImage = 'shareImage';
+  static const shareError = 'shareError';
+  static const hizbQuarter = 'hizbQuarter';
+  static const showAll = 'showAll';
+  static const voiceSample = 'voiceSample';
+  static const stopSample = 'stopSample';
+  static const spaceFree = 'spaceFree';
+  static const spaceMissing = 'spaceMissing';
+  static const audioSize = 'audioSize';
+  static const gbSize = 'gbSize';
+  static const kbSize = 'kbSize';
+  static const pendingAudio = 'pendingAudio';
+  static const notSaved = 'notSaved';
+  static const saveAll = 'saveAll';
+  static const saveChapters = 'saveChapters';
+  static const startDownload = 'startDownload';
+  static const batchNote = 'batchNote';
+  static const mobileData = 'mobileData';
+  static const wifiRequired = 'wifiRequired';
+  static const cancelButton = 'cancelButton';
+  static const localOnly = 'localOnly';
+
 }

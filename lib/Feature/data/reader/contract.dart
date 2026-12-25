@@ -1,5 +1,7 @@
 import '../../domain/reader/reader.dart';
 
+import 'tajweed.dart';
+
 typedef Json = Map<String, dynamic>;
 
 String requiredText(Object? value) {
@@ -43,6 +45,8 @@ Leaf decodePage(Json data, int number, {int mushaf = Mushaf.id}) => checked(() {
     throw Failure.invalid;
   }
   final words = <Word>[];
+  final colors = <Word, List<TajweedRun>>{};
+  var complete = true;
   for (final item in items.cast<Json>()) {
     final ref = reference(item['verse_key']);
     final line = item['line_number'] as int;
@@ -77,6 +81,14 @@ Leaf decodePage(Json data, int number, {int mushaf = Mushaf.id}) => checked(() {
       position: position,
       end: kind == 'end',
     ));
+    if (complete && kind == 'word') {
+      final runs = parseTajweed(item['text_uthmani_tajweed']);
+      if (runs == null) {
+        complete = false;
+      } else {
+        colors[words.last] = runs;
+      }
+    }
   }
   final titles = <int, int>{};
   final openings = <int, String>{};
@@ -130,8 +142,12 @@ Leaf decodePage(Json data, int number, {int mushaf = Mushaf.id}) => checked(() {
     number,
     words,
     mushaf: mushaf,
+    tajweed: complete ? Map.unmodifiable(colors) : const {},
     juz: divisions('juz', 30),
-    hizb: divisions('hizb', 60),
+    hizb: divisions('hizb', Mushaf.hizbs),
+    rubElHizb: data.containsKey('rub_el_hizb')
+        ? divisions('rub_el_hizb', Mushaf.quarters)
+        : const [],
     titles: titles,
     centeredLines: centeredLines,
     openings: openings,
@@ -221,51 +237,56 @@ List<Voice> decodeVoices(Json data) => checked(
       .toList(),
 );
 
-Map<Verse, String> decodeNotes(Json data, Chapter chapter, Edition edition) =>
-    checked(() {
-      if (data['group'] != (edition.tafsir ? 'tafsirs' : 'translations') ||
-          data['id'].toString() != edition.id) {
-        throw Failure.unavailable;
+Map<Verse, String> decodeNotes(
+  Json data,
+  Chapter chapter,
+  Edition edition, {
+  Iterable<Json> parents = const [],
+}) => checked(() {
+  if (data['group'] != (edition.tafsir ? 'tafsirs' : 'translations') ||
+      data['id'].toString() != edition.id) {
+    throw Failure.unavailable;
+  }
+  final result = <Verse, String>{};
+  final rows = (data['rows'] as List).cast<Json>();
+  final byId = {
+    for (final parent in parents) identifier(parent['id']): parent,
+    for (final row in rows)
+      if (row['id'] != null) row['id']: row,
+  };
+  for (final row in rows) {
+    final ref = reference(row['verse_key']);
+    if (ref.surah != chapter.number ||
+        ref.ayah > chapter.count ||
+        result.containsKey(ref) ||
+        row['resource_id'] != null && row['resource_id'] != data['id']) {
+      throw Failure.invalid;
+    }
+    var source = row;
+    if (edition.tafsir && (row['text'] == null || row['text'] == '')) {
+      final parent = byId[identifier(row['group_tafsir_id'])];
+      if (parent == null ||
+          parent['resource_id'] != row['resource_id'] ||
+          parent['verse_key'] != row['group_verse_key_from'] ||
+          parent['group_verse_key_from'] != row['group_verse_key_from'] ||
+          parent['group_verse_key_to'] != row['group_verse_key_to']) {
+        throw Failure.invalid;
       }
-      final result = <Verse, String>{};
-      final rows = (data['rows'] as List).cast<Json>();
-      final byId = {
-        for (final row in rows)
-          if (row['id'] != null) row['id']: row,
-      };
-      for (final row in rows) {
-        final ref = reference(row['verse_key']);
-        if (ref.surah != chapter.number ||
-            ref.ayah > chapter.count ||
-            result.containsKey(ref) ||
-            row['resource_id'] != null && row['resource_id'] != data['id']) {
-          throw Failure.invalid;
-        }
-        var source = row;
-        if (edition.tafsir && (row['text'] == null || row['text'] == '')) {
-          final parent = byId[identifier(row['group_tafsir_id'])];
-          if (parent == null ||
-              parent['resource_id'] != row['resource_id'] ||
-              parent['verse_key'] != row['group_verse_key_from'] ||
-              parent['group_verse_key_from'] != row['group_verse_key_from'] ||
-              parent['group_verse_key_to'] != row['group_verse_key_to']) {
-            throw Failure.invalid;
-          }
-          source = parent;
-        }
-        final text = requiredText(source['text']);
-        if (edition.tafsir && row['group_verse_key_from'] != null) {
-          final start = reference(row['group_verse_key_from']),
-              end = reference(row['group_verse_key_to']);
-          if (ref.precedes(start) || end.precedes(ref)) throw Failure.invalid;
-          result[ref] = '${start.key}–${end.key}\n$text';
-        } else {
-          result[ref] = text;
-        }
-      }
-      if (result.isEmpty) throw Failure.unavailable;
-      return result;
-    });
+      source = parent;
+    }
+    final text = requiredText(source['text']);
+    if (edition.tafsir && row['group_verse_key_from'] != null) {
+      final start = reference(row['group_verse_key_from']),
+          end = reference(row['group_verse_key_to']);
+      if (ref.precedes(start) || end.precedes(ref)) throw Failure.invalid;
+      result[ref] = '${start.key}–${end.key}\n$text';
+    } else {
+      result[ref] = text;
+    }
+  }
+  if (result.isEmpty) throw Failure.unavailable;
+  return result;
+});
 
 Recording decodeRecording(Json row, Verse ref, Voice voice) => checked(() {
   if (row['recitation_id'] != voice.id || row['verse_key'] != ref.key) {

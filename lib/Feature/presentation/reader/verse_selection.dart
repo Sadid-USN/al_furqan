@@ -5,6 +5,10 @@ import '../../../core/localization.dart';
 import '../../../core/reader/design.dart';
 import '../../domain/reader/reader.dart';
 import 'controls.dart';
+import 'failure_label.dart';
+import 'paper.dart' show VerseNote;
+import 'verse_notes_bloc.dart';
+import 'verse_share.dart';
 import 'reader_bloc.dart';
 
 final class SelectVerse {
@@ -24,12 +28,12 @@ class VerseSelectionDialog extends StatelessWidget {
   const VerseSelectionDialog({
     super.key,
     required this.ref,
-    required this.above,
+    required this.anchor,
   });
   final Verse ref;
-  final bool above;
+  final Rect anchor;
 
-  static Future<void> open(BuildContext context, Verse ref, {double? y}) async {
+  static Future<void> open(BuildContext context, Verse ref, Rect anchor) async {
     final selection = context.read<VerseSelectionBloc>();
     final reader = context.read<QuranReaderBloc>();
     final page = reader.state.current;
@@ -40,14 +44,28 @@ class VerseSelectionDialog extends StatelessWidget {
         reader.state.position.back) {
       return;
     }
-    final above = y != null && y > MediaQuery.sizeOf(context).height / 2;
+    final chapter = reader.state.chapters
+        .where((c) => c.number == ref.surah)
+        .firstOrNull;
     selection.add(SelectVerse(ref));
     reader.add(const Pin(true));
     try {
       final action = await showDialog<VerseAction>(
         context: context,
-        barrierColor: context.colors.shadow.withAlpha(32),
-        builder: (_) => VerseSelectionDialog(ref: ref, above: above),
+        useSafeArea: false,
+        barrierColor: context.colors.shadow.withAlpha(12),
+        builder: (_) => BlocProvider(
+          create: (_) {
+            final bloc = VerseNotesBloc(reader.repo);
+            if (chapter != null) {
+              bloc.add(
+                ReadVerseNotes(chapter, ref, reader.state.position.edition),
+              );
+            }
+            return bloc;
+          },
+          child: VerseSelectionDialog(ref: ref, anchor: anchor),
+        ),
       );
       if (!context.mounted ||
           action == null ||
@@ -70,83 +88,203 @@ class VerseSelectionDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final notes = context.watch<VerseNotesBloc>().state;
+    final padding = MediaQuery.paddingOf(context);
+    return CustomSingleChildLayout(
+      delegate: _VersePlacement(anchor, padding),
+      child: Material(
+        color: context.paper.page,
+        elevation: R.s,
+        shadowColor: colors.shadow.withAlpha(90),
+        shape: StadiumBorder(side: BorderSide(color: colors.outline)),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: R.s, vertical: R.xs),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: R.s),
+                  child: Text(
+                    ref.key,
+                    semanticsLabel: LocaleKeys.selectedVerse.tr(
+                      context: context,
+                      args: [ref.key],
+                    ),
+                    textDirection: TextDirection.ltr,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton.filled(
+                  style: IconButton.styleFrom(
+                    backgroundColor: colors.primary,
+                    foregroundColor: colors.onPrimary,
+                  ),
+                  tooltip: LocaleKeys.playFromVerse.tr(context: context),
+                  onPressed: () => Navigator.pop(context, VerseAction.fromHere),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                ),
+                IconButton(
+                  tooltip: LocaleKeys.playOnlyVerse.tr(context: context),
+                  color: colors.primary,
+                  onPressed: () => Navigator.pop(context, VerseAction.only),
+                  icon: const Icon(Icons.looks_one_outlined),
+                ),
+                if (notes != null) ...[
+                  for (final tafsir in [false, true])
+                    if (notes.items.any((n) => n.edition.tafsir == tafsir))
+                      IconButton(
+                        color: colors.primary,
+                        tooltip:
+                            (tafsir
+                                    ? LocaleKeys.tafsir
+                                    : LocaleKeys.translation)
+                                .tr(context: context),
+                        icon: Icon(
+                          tafsir
+                              ? Icons.menu_book_rounded
+                              : Icons.translate_rounded,
+                        ),
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (_) => _VerseReading(
+                            ref: ref,
+                            items: notes.items
+                                .where((n) => n.edition.tafsir == tafsir)
+                                .toList(),
+                          ),
+                        ),
+                      ),
+                  if (notes.error case final failure?)
+                    Tooltip(
+                      message: failure.labelKey.tr(context: context),
+                      child: Icon(
+                        Icons.error_outline,
+                        color: colors.error,
+                        size: R.icon,
+                      ),
+                    ),
+                ],
+                IconButton(
+                  tooltip: LocaleKeys.shareVerse.tr(context: context),
+                  color: colors.primary,
+                  onPressed: () => VerseShareDialog.open(context, ref),
+                  icon: const Icon(Icons.ios_share_rounded, size: R.icon),
+                ),
+                IconButton(
+                  tooltip: LocaleKeys.close.tr(context: context),
+                  color: colors.onSurfaceVariant,
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close_rounded, size: R.icon),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VersePlacement extends SingleChildLayoutDelegate {
+  const _VersePlacement(this.anchor, this.padding);
+  final Rect anchor;
+  final EdgeInsets padding;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.deflate(padding + const EdgeInsets.all(R.s)).loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final top = padding.top + R.s;
+    final bottom = size.height - padding.bottom - R.s;
+    final above = anchor.top - R.s - childSize.height;
+    final below = anchor.bottom + R.s;
+    final y =
+        above >= top ||
+            anchor.top - top > bottom - anchor.bottom &&
+                below + childSize.height > bottom
+        ? above
+        : below;
+    return Offset(
+      padding.left + (size.width - padding.horizontal - childSize.width) / 2,
+      y.clamp(top, bottom - childSize.height).toDouble(),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_VersePlacement old) =>
+      old.anchor != anchor || old.padding != padding;
+}
+
+class _VerseReading extends StatelessWidget {
+  const _VerseReading({required this.ref, required this.items});
+  final Verse ref;
+  final List<VerseNoteData> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    final voice = context.select((QuranReaderBloc b) => b.state.position.voice);
+    final title = items.first.edition.tafsir
+        ? LocaleKeys.tafsir
+        : LocaleKeys.translation;
     return Dialog(
-      alignment: above ? Alignment.topCenter : Alignment.bottomCenter,
-      insetPadding: const EdgeInsets.all(R.l),
       backgroundColor: context.paper.page,
+      insetPadding: const EdgeInsets.all(R.l),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(R.corner),
         side: BorderSide(color: colors.outline),
       ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(R.l),
+      child: Padding(
+        padding: const EdgeInsets.all(R.m),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: R.radius,
-                  backgroundColor: colors.primary.withAlpha(22),
-                  child: Icon(Icons.graphic_eq_rounded, color: colors.primary),
-                ),
-                const SizedBox(width: R.m),
+                const SizedBox(width: R.s),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        LocaleKeys.selectedVerse.tr(
-                          context: context,
-                          args: [ref.key],
-                        ),
-                        style: text.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: colors.onSurface,
-                        ),
-                      ),
-                      Text(
-                        voice?.name ??
-                            LocaleKeys.chooseVoice.tr(context: context),
-                        style: text.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    title.tr(context: context),
+                    style: text.titleLarge,
                   ),
                 ),
                 IconButton(
                   tooltip: LocaleKeys.close.tr(context: context),
-                  onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
-            const SizedBox(height: R.l),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(R.touch),
-              ),
-              onPressed: () => Navigator.pop(context, VerseAction.fromHere),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(
-                LocaleKeys.playFromVerse.tr(context: context),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            const SizedBox(height: R.xs),
-            TextButton.icon(
-              style: TextButton.styleFrom(
-                minimumSize: const Size.fromHeight(R.touch),
-              ),
-              onPressed: () => Navigator.pop(context, VerseAction.only),
-              icon: const Icon(Icons.play_circle_outline_rounded),
-              label: Text(
-                LocaleKeys.playOnlyVerse.tr(context: context),
-                textAlign: TextAlign.center,
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final note in items) ...[
+                      Divider(color: colors.outline),
+                      Padding(
+                        padding: const EdgeInsets.all(R.s),
+                        child: Text(
+                          '${note.edition.name} · ${context.language(note.edition.language)}',
+                          style: text.titleSmall?.copyWith(
+                            color: colors.primary,
+                          ),
+                        ),
+                      ),
+                      VerseNote(
+                        item: (ref: ref, text: note.text, continues: false),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ],

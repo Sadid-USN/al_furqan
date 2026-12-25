@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../domain/reader/audio.dart';
@@ -40,38 +38,6 @@ class ReaderPlayer implements Recitation {
   Stream<Duration> get position => _player.positionStream;
   @override
   Duration? get duration => _player.duration;
-
-  @override
-  Future<void> download(Recording track) async {
-    try {
-      final dest = await RecordingFiles.file(track);
-      if (await dest.exists()) return;
-      await dest.parent.create(recursive: true);
-      final partial = File('${dest.path}.part');
-      final response = await _http.downloadUri(track.url, partial.path);
-      final length = int.tryParse(
-        response.headers.value('content-length') ?? '',
-      );
-      final bytes = await partial.length();
-      final header = await partial.openRead(0, 3).first;
-      if (response.statusCode != 200 ||
-          bytes < 4 ||
-          length != null && length != bytes ||
-          !(String.fromCharCodes(header) == 'ID3' ||
-              header[0] == 255 && header[1] & 224 == 224)) {
-        throw Failure.audio;
-      }
-      await partial.rename(dest.path);
-    } on DioException {
-      throw Failure.offline;
-    } on FileSystemException {
-      throw Failure.storage;
-    } on StateError {
-      throw Failure.audio;
-    } on PlatformException {
-      throw Failure.storage;
-    }
-  }
 
   @override
   Future<void> start(Recording track) async {

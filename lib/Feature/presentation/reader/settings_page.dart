@@ -1,9 +1,11 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../common/assets.dart';
 import '../../../core/localization.dart';
 import '../../../core/reader/design.dart';
 import '../../domain/reader/reader.dart';
+import 'settings_details.dart';
 import 'reader_bloc.dart';
 import 'settings_bloc.dart';
 import 'failure_label.dart';
@@ -59,34 +61,10 @@ class ReaderSettingsPage extends StatelessWidget {
           padding: const EdgeInsets.all(R.l),
           children: [
             _Panel(
-              icon: Icons.language_rounded,
-              title: LocaleKeys.appLanguage,
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<Locale>(
-                  isExpanded: true,
-                  value: context.locale,
-                  borderRadius: BorderRadius.circular(R.l),
-                  dropdownColor: context.paper.page,
-                  icon: Icon(Icons.expand_more_rounded, color: colors.primary),
-                  items: [
-                    for (final locale in AppLocales.supported)
-                      DropdownMenuItem(
-                        value: locale,
-                        child: Text(
-                          (locale == AppLocales.english
-                                  ? LocaleKeys.english
-                                  : LocaleKeys.russian)
-                              .tr(context: context),
-                        ),
-                      ),
-                  ],
-                  onChanged: (locale) async {
-                    if (locale != null && context.locale != locale) {
-                      await context.setLocale(locale);
-                    }
-                  },
-                ),
-              ),
+              icon: Icons.translate_rounded,
+              title: languageKey(context.locale),
+              onTap: () =>
+                  SettingsDetails.open(context, SettingsSection.language),
             ),
             _Panel(
               icon: Icons.menu_book_rounded,
@@ -130,6 +108,36 @@ class ReaderSettingsPage extends StatelessWidget {
                         ),
                       ),
                     ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: Row(
+                      children: [
+                        ExcludeSemantics(
+                          child: Text(
+                            'قٓ',
+                            textDirection: TextDirection.rtl,
+                            textScaler: TextScaler.noScaling,
+                            style: TextStyle(
+                              fontFamily: ReaderAssets.hafs,
+                              fontSize: R.tajweedEmblem,
+                              fontWeight: FontWeight.normal,
+                              color: context.tajweedEmblemInk,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: R.m),
+                        Expanded(
+                          child: Text(LocaleKeys.tajweed.tr(context: context)),
+                        ),
+                      ],
+                    ),
+                    value: context.select(
+                      (QuranReaderBloc b) => b.state.position.tajweed,
+                    ),
+                    onChanged: (enabled) => context.read<QuranReaderBloc>().add(
+                      SetTajweed(enabled),
+                    ),
+                  ),
                   if (state.busy is SwitchMushaf) ...[
                     const LinearProgressIndicator(),
                     const SizedBox(height: R.s),
@@ -137,6 +145,12 @@ class ReaderSettingsPage extends StatelessWidget {
                   ],
                 ],
               ),
+            ),
+            _Panel(
+              icon: Icons.spatial_audio_off_rounded,
+              title: LocaleKeys.reciters,
+              onTap: () =>
+                  SettingsDetails.open(context, SettingsSection.reciters),
             ),
             _Panel(
               icon: Icons.storage_rounded,
@@ -175,11 +189,10 @@ class ReaderSettingsPage extends StatelessWidget {
                 style: TextStyle(color: colors.error),
                 textAlign: TextAlign.center,
               ),
-            Text(
-              LocaleKeys.credit.tr(context: context),
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: context.paper.label),
-              textAlign: TextAlign.center,
+            _Panel(
+              icon: Icons.info_outline_rounded,
+              title: LocaleKeys.aboutApp,
+              onTap: () => SettingsDetails.open(context, SettingsSection.about),
             ),
           ],
         ),
@@ -192,13 +205,15 @@ class _Panel extends StatelessWidget {
   const _Panel({
     required this.icon,
     required this.title,
-    required this.child,
+    this.child,
+    this.onTap,
     this.detail,
   });
   final IconData icon;
   final String title;
   final String? detail;
-  final Widget child;
+  final Widget? child;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -211,42 +226,50 @@ class _Panel extends StatelessWidget {
           side: BorderSide(color: colors.outline),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.all(R.l),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: R.radius,
-                    backgroundColor: colors.primary.withAlpha(20),
-                    child: Icon(icon, color: colors.primary, size: R.icon),
-                  ),
-                  const SizedBox(width: R.m),
-                  Expanded(
-                    child: Text(
-                      title.tr(context: context),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: colors.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(R.l),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: R.radius,
+                      backgroundColor: colors.primary.withAlpha(20),
+                      child: Icon(icon, color: colors.primary, size: R.icon),
                     ),
-                  ),
-                  if (detail != null)
-                    Flexible(
+                    const SizedBox(width: R.m),
+                    Expanded(
                       child: Text(
-                        detail!,
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(color: colors.primary),
-                        textAlign: TextAlign.end,
+                        title.tr(context: context),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
                       ),
                     ),
+                    if (onTap != null)
+                      Icon(Icons.chevron_right_rounded, color: colors.primary),
+                    if (detail != null)
+                      Flexible(
+                        child: Text(
+                          detail!,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: colors.primary),
+                          textAlign: TextAlign.end,
+                        ),
+                      ),
+                  ],
+                ),
+                if (child case final content?) ...[
+                  const SizedBox(height: R.m),
+                  content,
                 ],
-              ),
-              const SizedBox(height: R.m),
-              child,
-            ],
+              ],
+            ),
           ),
         ),
       ),

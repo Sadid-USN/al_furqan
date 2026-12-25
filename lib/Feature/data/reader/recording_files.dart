@@ -9,7 +9,10 @@ import '../../../core/reader/foundation.dart';
 import 'contract.dart';
 
 abstract final class RecordingFiles {
-  static Future<Directory> _folder(int id) async {
+  static Future<Directory> rootDirectory() async {
+    if (FoundationApi.base(FoundationApi.endpoint).isEmpty) {
+      throw Failure.configuration;
+    }
     final root = await getApplicationSupportDirectory();
     final origin = Uri.parse(FoundationApi.endpoint);
     return Directory(
@@ -18,13 +21,17 @@ abstract final class RecordingFiles {
         'foundation',
         Uri.encodeComponent(origin.authority),
         origin.pathSegments[1],
-        id.toString(),
       ),
     );
   }
 
-  static Future<File> file(Recording track) async {
-    final dir = await _folder(track.voice.id);
+  static Future<Directory> _folder(int id) async =>
+      Directory(path.join((await rootDirectory()).path, id.toString()));
+
+  static Future<File> file(Recording track) async =>
+      inFolder(await _folder(track.voice.id), track);
+
+  static File inFolder(Directory dir, Recording track) {
     return File(
       path.join(
         dir.path,

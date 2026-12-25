@@ -14,6 +14,8 @@ part 'storage.g.dart';
 class SavedReader {
   final int page;
   final bool back, dark, informed;
+  @JsonKey(defaultValue: false)
+  final bool tajweed;
   final Set<int> marks;
   final Edition? edition;
   final Voice? voice;
@@ -24,8 +26,9 @@ class SavedReader {
     this.informed,
     this.marks,
     this.edition,
-    this.voice,
-  );
+    this.voice, {
+    this.tajweed = false,
+  });
   factory SavedReader.fromJson(Json value) => _$SavedReaderFromJson(value);
   Json toJson() => _$SavedReaderToJson(this);
   Position get position {
@@ -36,6 +39,7 @@ class SavedReader {
       page: page,
       back: back,
       dark: dark,
+      tajweed: tajweed,
       informed: informed,
       marks: marks,
       edition: edition,
@@ -156,6 +160,7 @@ extension SavePosition on ReaderStore {
         p.marks,
         p.edition,
         p.voice,
+        tajweed: p.tajweed,
       ),
     ),
   );

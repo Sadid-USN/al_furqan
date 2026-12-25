@@ -12,5 +12,16 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ReaderStorage") else { return }
+    FlutterMethodChannel(name: "al_furqan/storage", binaryMessenger: registrar.messenger())
+      .setMethodCallHandler { call, result in
+        guard call.method == "capacity" else { result(FlutterMethodNotImplemented); return }
+        do {
+          let disk = try FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory())
+          result([disk[.systemFreeSize], disk[.systemSize]])
+        } catch {
+          result(FlutterError(code: "storage", message: nil, details: nil))
+        }
+      }
   }
 }

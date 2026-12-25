@@ -12,6 +12,28 @@ abstract interface class Recitation {
   Future<void> seek(Duration value);
   Future<void> speed(double value);
   Future<void> repeat(bool value);
-  Future<void> download(Recording track);
   Future<void> dispose();
+}
+
+typedef AudioKey = ({int voice, int surah});
+typedef AudioCopy = ({Voice voice, int count});
+
+abstract interface class AudioLibrary {
+  Future<Map<AudioKey, AudioCopy>> inventory();
+  Future<void> download(
+    Voice voice,
+    Chapter chapter,
+    void Function(int) progress,
+  );
+  void cancel();
+  Future<void> remove(int voice, {int? surah});
+  void close();
+}
+
+typedef AudioSpace = ({int free, int total, Map<AudioKey, int> sizes});
+
+abstract interface class AudioStorage {
+  Future<AudioSpace> space();
+  Future<bool> wifi();
+  Stream<bool> get wifiChanges;
 }

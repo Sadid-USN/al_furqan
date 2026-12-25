@@ -1,16 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../Feature/domain/reader/reader.dart';
 import '../localization.dart';
 
 abstract final class R {
   static const xs = 4.0, s = 8.0, m = 12.0, l = 16.0, xl = 24.0, xxl = 32.0;
   static const touch = 48.0,
+      dialogWidth = 380.0,
       radius = 20.0,
       rule = 1.0,
       corner = 26.0,
       icon = 22.0,
       body = 18.0;
   static const playSize = 56.0, thumb = 6.0, trackHeight = 3.0;
+  static const downloadDiameter = 32.0, downloadCountSize = 8.0;
+  static const downloadDashes = 10, downloadStroke = 2.25, downloadGap = .32;
   static const loaderSize = 96.0, loaderTurn = Duration(milliseconds: 1800);
   static const flip = Duration(milliseconds: 420),
       turn = Duration(milliseconds: 250),
@@ -25,10 +29,14 @@ abstract final class R {
       compactSheet = 280.0;
   // Optical offsets in em for the bundled Amiri Quran font.
   static const verseLift = .2, maxLineRatio = .12, maxPageInset = .09;
+  static const heading = 12.0, quarterStroke = .65, quarterInset = 1.5;
+  static const tajweedEmblem = 24.0;
   static const folio = 14.0,
-      markScale = 1.10,
-      markText = .46,
-      lineGap = .14,
+      markDiameter = .66,
+      markText = .36,
+      lineGap = .08,
+      openingWidth = .51,
+      openingSize = .40,
       bannerHeight = .89,
       bannerText = 1.25,
       textHeight = 1.52,
@@ -73,6 +81,12 @@ class Paper extends ThemeExtension<Paper> {
           Color.lerp(ink, other.ink, t)!,
           Color.lerp(label, other.label, t)!,
         );
+}
+
+extension RecordingColors on ColorScheme {
+  Color get recordingRemoval =>
+      Color(brightness == Brightness.dark ? 0xffda5555 : 0xffd94c4c);
+  Color get onRecordingRemoval => const Color(0xffffffff);
 }
 
 ThemeData readingTheme(bool dark) {
@@ -133,6 +147,27 @@ extension ReaderContext on BuildContext {
         .replaceAll(' ', '_');
     final key = '${LocaleKeys.language}.$code';
     return key.trExists(context: this) ? key.tr(context: this) : name;
+  }
+
+  Color get tajweedEmblemInk => colors.brightness == Brightness.dark
+      ? const Color(0xffff978b)
+      : const Color(0xffad362c);
+
+  Color tajweedInk(TajweedRule rule) {
+    final dark = colors.brightness == Brightness.dark;
+    return switch (rule) {
+      TajweedRule.silent => Color(dark ? 0xffb5c1ce : 0xff555961),
+      TajweedRule.normal => Color(dark ? 0xff91cdff : 0xff14529a),
+      TajweedRule.permissible => Color(dark ? 0xffa7baff : 0xff303aa4),
+      TajweedRule.necessary => Color(dark ? 0xffc0acff : 0xff200d87),
+      TajweedRule.obligatory => Color(dark ? 0xffa9caff : 0xff193894),
+      TajweedRule.qalqalah => Color(dark ? 0xffffa69d : 0xffac091b),
+      TajweedRule.ikhfaShafawi => Color(dark ? 0xfffface3 : 0xff990479),
+      TajweedRule.ikhfa => Color(dark ? 0xffebb1ff : 0xff79058d),
+      TajweedRule.iqlab => Color(dark ? 0xff7be8ff : 0xff005b74),
+      TajweedRule.idgham => Color(dark ? 0xff86efb2 : 0xff096032),
+      TajweedRule.ghunnah => Color(dark ? 0xffffc181 : 0xff923b00),
+    };
   }
 
   Paper get paper => Theme.of(this).extension<Paper>()!;

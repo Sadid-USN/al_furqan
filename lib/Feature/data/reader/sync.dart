@@ -258,7 +258,8 @@ class ContentSync {
       }
     }
     final divisions = <String, List<Json>>{
-      for (final name in ['juz', 'hizb']) name: await rows(core, name),
+      for (final name in ['juz', 'hizb', 'rub_el_hizb'])
+        name: await rows(core, name),
     };
     return _assembleInBackground(n, records, lines, divisions, edition.id);
   }
@@ -358,8 +359,8 @@ Future<void> applyDelta(
         'verse': 6236,
         'word': 83665,
         'juz': 30,
-        'hizb': 60,
-        'rub_el_hizb': 240,
+        'hizb': Mushaf.hizbs,
+        'rub_el_hizb': Mushaf.quarters,
       },
       'mushafs' => {'mushaf_page': Mushaf.last},
       _ => <String, int>{},
@@ -405,6 +406,7 @@ Leaf assemble(
       'position': w['position'],
       'line_number': m['line_number'],
       'text_uthmani': m['text'],
+      'text_uthmani_tajweed': w['text_uthmani_tajweed'],
       'char_type_name': w['char_type_name'],
       'order': identifier(m['position_in_page']),
     };
@@ -427,7 +429,8 @@ Leaf assemble(
           )
           .toList(),
       for (final e in divisions.entries)
-        e.key: divisionNumbers(e.key, e.value, refs),
+        if (e.key != 'rub_el_hizb' || e.value.isNotEmpty)
+          e.key: divisionNumbers(e.key, e.value, refs),
     },
     n,
     mushaf: mushaf,

@@ -181,6 +181,16 @@ void main() {
                 {
                   'op': 'replace',
                   'rows': [
+                    if (book.tafsir)
+                      for (final pair in [(3, '1:3'), (4, '2:1')])
+                        {
+                          'id': pair.$1,
+                          'verse_key': pair.$2,
+                          'text': pair.$1 == 3 ? 'Shared' : '',
+                          'group_tafsir_id': 3,
+                          'group_verse_key_from': '1:3',
+                          'group_verse_key_to': '2:1',
+                        },
                     for (int i = 1; i <= 2; i++)
                       {
                         'verse_key': '1:$i',
@@ -223,12 +233,25 @@ void main() {
       );
       expect(await offline.downloadedEditions(true), [books.last]);
       for (final book in books.reversed) {
+        final chapter = (await offline.chapters()).first;
+        expect(
+          await offline.downloadedNote(chapter, (surah: 1, ayah: 2), book),
+          book.tafsir ? '1:1–1:2\nGroup' : book.name,
+        );
         final entries = await offline.notes(1, book);
         expect(
           entries[(surah: 1, ayah: 2)],
           book.tafsir ? '1:1–1:2\nGroup' : book.name,
         );
       }
+      final next = (await offline.chapters())[1];
+      const ref = (surah: 2, ayah: 1);
+      expect(
+        await offline.downloadedNote(next, ref, books.last),
+        '1:3–2:1\nShared',
+      );
+      expect(await offline.notes(2, books.last), {ref: '1:3–2:1\nShared'});
+      expect(await offline.downloadedNote(next, ref, books.first), isNull);
       expect(calls, 0);
     },
   );

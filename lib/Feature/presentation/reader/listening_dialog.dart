@@ -157,7 +157,7 @@ class _VerseCard extends StatelessWidget {
               ),
               const SizedBox(height: R.m),
               Text(
-                '${verse.edition} · ${LocaleKeys.credit.tr(context: context)}',
+                verse.edition,
                 textAlign: TextAlign.center,
                 style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
               ),

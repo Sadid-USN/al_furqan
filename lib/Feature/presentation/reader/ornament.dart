@@ -6,6 +6,38 @@ import '../../../common/assets.dart';
 import '../../../core/reader/design.dart';
 import '../../../core/localization.dart';
 
+/// Only used for an explicit bismillah row in the selected Mushaf.
+class Basmala extends StatelessWidget {
+  const Basmala({
+    super.key,
+    required this.source,
+    required this.width,
+    required this.height,
+  });
+  final String source;
+  final double width, height;
+  // Advance of the complete U+FDFD ligature in Amiri Quran, in em.
+  static const _advance = 11.435;
+  @override
+  Widget build(BuildContext context) => Text(
+    '\ufdfd',
+    semanticsLabel: source,
+    textDirection: TextDirection.rtl,
+    textScaler: TextScaler.noScaling,
+    style: TextStyle(
+      inherit: false,
+      fontFamily: ReaderAssets.font,
+      fontWeight: FontWeight.normal,
+      color: context.paper.ink,
+      height: 1,
+      fontSize: math.min(
+        width * R.openingWidth / _advance,
+        height * R.openingSize,
+      ),
+    ),
+  );
+}
+
 class SurahBanner extends StatelessWidget {
   const SurahBanner({
     super.key,
@@ -26,10 +58,10 @@ class SurahBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: _FloralBand(context.paper.gold),
+    painter: _FloralBand(context.paper.ink),
     child: Center(
       child: FractionallySizedBox(
-        widthFactor: .56,
+        widthFactor: .46,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
@@ -61,14 +93,40 @@ class _FloralBand extends CustomPainter {
     final stroke = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = R.rule;
+      ..strokeWidth = size.height / 22;
     final fill = Paint()..color = color;
-    canvas.drawRect((Offset.zero & size).deflate(R.rule / 2), stroke);
+    canvas.drawRect(
+      (Offset.zero & size).deflate(stroke.strokeWidth / 2),
+      stroke,
+    );
+    stroke.strokeWidth = size.height / 34;
+    final inset = size.height / 12;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        (Offset.zero & size).deflate(inset),
+        Radius.circular(inset),
+      ),
+      stroke,
+    );
     for (final mirror in [false, true]) {
       canvas.save();
       canvas.translate(mirror ? size.width : 0, 0);
-      canvas.scale((mirror ? -1 : 1) * size.width / 600, size.height / 50);
-      stroke.strokeWidth = 1.25;
+      canvas.scale(mirror ? -1 : 1, 1);
+      final radius = math.min(size.height * .39, size.width * .041);
+      final center = Offset(size.width * .21, size.height / 2);
+      stroke.strokeWidth = radius / 14;
+      canvas.drawCircle(center, radius, stroke);
+      canvas.scale(size.width / 600, size.height / 50);
+      stroke.strokeWidth = 1.6;
+      canvas.drawPath(
+        Path()
+          ..moveTo(169, 4)
+          ..cubicTo(146, 4, 156, 17, 151, 25)
+          ..cubicTo(156, 33, 146, 46, 169, 46),
+        stroke,
+      );
+      canvas.translate(6, 5);
+      canvas.scale(.82, .8);
       for (final bottom in [false, true]) {
         canvas.save();
         if (bottom) {

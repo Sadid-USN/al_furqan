@@ -31,6 +31,8 @@ void main() {
           columns: ['scope'],
           where: 'scope LIKE ?',
           whereArgs: ['%/production/mushafs/$id'],
+          orderBy: 'updated DESC',
+          limit: 1,
         );
         final scope = scopes.single['scope'] as String;
         final api = FoundationApi(
@@ -45,6 +47,7 @@ void main() {
         final edition = (group: layout.group, id: id);
         final chapters = (await sync.chapters(edition: edition))!;
         final failed = <int>[];
+        final quarters = <int>{};
         final titles = <int>[];
         final openings = <int>[];
         final verses = <Verse>[];
@@ -56,6 +59,13 @@ void main() {
               continue;
             }
             expect(page.mushaf, id);
+            expect(
+              page.tajweed.keys,
+              orderedEquals(page.words.where((w) => !w.end)),
+              reason: 'tajweed page $n',
+            );
+            expect(page.quarter, isNotNull, reason: 'page $n');
+            quarters.addAll(page.rubElHizb);
             final wordLines = page.words.map((word) => word.line).toSet();
             expect(wordLines.containsAll(page.centeredLines), isTrue);
             final occupied = {
@@ -88,6 +98,7 @@ void main() {
           }
         }
         expect(failed, isEmpty);
+        expect(quarters, {for (int q = 1; q <= Mushaf.quarters; q++) q});
         expect(titles, chapters.map((c) => c.number));
         expect(
           openings,
