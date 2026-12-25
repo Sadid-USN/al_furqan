@@ -171,16 +171,7 @@ class ReaderSearchSheet extends HookWidget {
                               ),
                             ),
                           ...rows,
-                          Padding(
-                            padding: const EdgeInsets.all(R.l),
-                            child: Text(
-                              LocaleKeys.credit.tr(context: context),
-                              textAlign: TextAlign.center,
-                              style: text.bodySmall?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
+                          const SizedBox(height: R.l),
                         ],
                       ),
               ),

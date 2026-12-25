@@ -4,8 +4,9 @@
 |---|---|
 | [assets/design/al_furqan_ui_map.png](al_furqan_ui_map.png) | Общая карта владельца, состояния чтения 5–10. Остальные состояния служат ориентиром. |
 | [assets/design/al_furqan_reader_flow.png](al_furqan_reader_flow.png) | Основная карта владельца для чтения, управления, переворота, перевода, тафсира и выделения аята. |
-| [lib/Feature/presentation/reader/quran_reader_page.dart](../../lib/Feature/presentation/reader/quran_reader_page.dart) | Корневой маршрут / для чтения. |
-| [lib/Feature/presentation/reader/settings_page.dart](../../lib/Feature/presentation/reader/settings_page.dart) | Настройки из верхней панели, выбор языка, издания и очистка кэша. [Снимок iPhone 17 Pro Max](screens/reader_settings_ios.png) и [список языков на Pixel 10](screens/reader_settings_android.png). |
+| [lib/Feature/presentation/reader/quran_reader_page.dart](../../lib/Feature/presentation/reader/quran_reader_page.dart) | Корневой маршрут / для чтения. Долгое нажатие открывает [панель аята](../../lib/Feature/presentation/reader/verse_selection.dart) с двумя режимами аудио, доступными офлайн изданиями и [отправкой карточки](../../lib/Feature/presentation/reader/verse_share.dart). [Светлая и тёмная версии](../../lib/Feature/presentation/reader/verse_card.dart) строятся на устройстве. |
+| [lib/Feature/presentation/reader/settings_page.dart](../../lib/Feature/presentation/reader/settings_page.dart) | Настройки из верхней панели, выбор языка и издания, аудио, очистка кэша и переход к описанию приложения. [Снимок iPhone 17 Pro Max](screens/reader_settings_ios.png) и [список языков на Pixel 10](screens/reader_settings_android.png). |
+| [lib/Feature/presentation/reader/about_app_page.dart](../../lib/Feature/presentation/reader/about_app_page.dart) | Страница «О приложении» открывается из настроек. |
 
 ## Иконка и индикатор загрузки
 

@@ -17,12 +17,7 @@ class VoiceSheet extends StatelessWidget {
     final rows = <Widget>[];
     for (final voice in state.voices) {
       final style = voice.style;
-      final label = switch (style?.toLowerCase()) {
-        'murattal' => LocaleKeys.murattal.tr(),
-        'mujawwad' => LocaleKeys.mujawwad.tr(),
-        'muallim' => LocaleKeys.muallim.tr(),
-        _ => style,
-      };
+      final label = voiceStyle(style);
       final keywords = [voice.name, ?style, ?label].join(' ').toLowerCase();
       if (!terms.every(keywords.contains)) continue;
       rows.add(
@@ -102,3 +97,10 @@ class VoiceRow extends StatelessWidget {
     );
   }
 }
+
+String? voiceStyle(String? style) => switch (style?.toLowerCase()) {
+  'murattal' => LocaleKeys.murattal.tr(),
+  'mujawwad' => LocaleKeys.mujawwad.tr(),
+  'muallim' => LocaleKeys.muallim.tr(),
+  _ => style,
+};

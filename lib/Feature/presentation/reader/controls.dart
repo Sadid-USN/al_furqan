@@ -8,7 +8,9 @@ import '../../../core/localization.dart';
 import '../../domain/reader/audio.dart';
 import '../../domain/reader/reader.dart';
 import 'audio_bloc.dart';
+import 'download_bloc.dart';
 import 'reader_bloc.dart';
+import 'audio_downloads.dart';
 import 'failure_label.dart';
 import 'voice_sheet.dart';
 import 'edition_sheet.dart';
@@ -76,44 +78,123 @@ Future<void> showChoices(
 }
 
 class JumpDialog extends HookWidget {
-  const JumpDialog({super.key});
+  const JumpDialog({super.key, required this.current});
+  final int current;
+
   @override
   Widget build(BuildContext context) {
-    final input = useTextEditingController();
+    final input = useTextEditingController.fromValue(
+      TextEditingValue(
+        text: '$current',
+        selection: TextSelection(
+          baseOffset: 0,
+          extentOffset: '$current'.length,
+        ),
+      ),
+    );
     final form = useMemoized(GlobalKey<FormState>.new);
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    final range = LocaleKeys.pageRange.tr(
+      context: context,
+      args: ['${Mushaf.first}', '${Mushaf.last}'],
+    );
     void submit() {
       if (form.currentState!.validate()) {
         Navigator.pop(context, int.parse(input.text));
       }
     }
 
-    return AlertDialog(
-      title: Text(LocaleKeys.position.tr(context: context)),
-      content: Form(
-        key: form,
-        child: TextFormField(
-          controller: input,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(
-            hintText: '${Mushaf.first} – ${Mushaf.last}',
+    return Dialog(
+      backgroundColor: colors.surface,
+      insetPadding: const EdgeInsets.all(R.l),
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.outline),
+        borderRadius: BorderRadius.circular(R.corner),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: R.dialogWidth),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(R.xl),
+          child: Form(
+            key: form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: R.radius,
+                      backgroundColor: colors.primary.withAlpha(20),
+                      child: Icon(
+                        Icons.auto_stories_outlined,
+                        color: colors.primary,
+                        size: R.icon,
+                      ),
+                    ),
+                    const SizedBox(width: R.m),
+                    Expanded(
+                      child: Text(
+                        LocaleKeys.position.tr(context: context),
+                        style: text.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: LocaleKeys.close.tr(context: context),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: R.l),
+                TextFormField(
+                  controller: input,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.go,
+                  textAlign: TextAlign.center,
+                  style: text.headlineMedium?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: LocaleKeys.page.tr(context: context),
+                    helperText: range,
+                    helperMaxLines: 3,
+                    errorMaxLines: 3,
+                    filled: true,
+                    fillColor: colors.primary.withAlpha(12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(R.l),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(R.l),
+                      borderSide: BorderSide(color: colors.outline),
+                    ),
+                  ),
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  validator: (s) =>
+                      Mushaf.valid(int.tryParse(s ?? '') ?? 0) ? null : range,
+                  onFieldSubmitted: (_) => submit(),
+                ),
+                const SizedBox(height: R.l),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(R.touch),
+                  ),
+                  onPressed: submit,
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                  iconAlignment: IconAlignment.end,
+                  label: Text(LocaleKeys.go.tr(context: context)),
+                ),
+              ],
+            ),
           ),
-          validator: (s) => Mushaf.valid(int.tryParse(s ?? '') ?? 0)
-              ? null
-              : '${Mushaf.first} – ${Mushaf.last}',
-          onFieldSubmitted: (_) => submit(),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(LocaleKeys.close.tr(context: context)),
-        ),
-        FilledButton(
-          onPressed: submit,
-          child: Text(LocaleKeys.go.tr(context: context)),
-        ),
-      ],
     );
   }
 }
@@ -145,46 +226,70 @@ class ReaderControls extends StatelessWidget {
             child: Row(
               children: [
                 Tool(
-                  LocaleKeys.chapters,
-                  Icons.menu_book_outlined,
-                  () => showChoices(context, Menu.chapters, go: go),
+                  LocaleKeys.theme,
+                  p.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                  () => b.add(ToggleTheme()),
                 ),
                 Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        titles,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textDirection: TextDirection.rtl,
-                      ),
-                      if (juz.isNotEmpty)
-                        Text(
-                          juz,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelMedium,
+                  child: Tooltip(
+                    message: LocaleKeys.chapters.tr(context: context),
+                    child: InkWell(
+                      onTap: () => showChoices(context, Menu.chapters, go: go),
+                      borderRadius: BorderRadius.circular(R.radius),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: R.touch),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    titles.isEmpty
+                                        ? LocaleKeys.chapters.tr(
+                                            context: context,
+                                          )
+                                        : titles,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textDirection: titles.isEmpty
+                                        ? null
+                                        : TextDirection.rtl,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                ),
+                                const SizedBox(width: R.xs),
+                                Icon(
+                                  Icons.expand_more_rounded,
+                                  color: context.colors.primary,
+                                  size: R.body,
+                                ),
+                              ],
+                            ),
+                            if (juz.isNotEmpty)
+                              Text(
+                                juz,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      color: context.colors.onSurfaceVariant,
+                                    ),
+                              ),
+                          ],
                         ),
-                    ],
+                      ),
+                    ),
                   ),
                 ),
                 Tool(
                   LocaleKeys.settings,
                   Icons.settings_outlined,
                   () => showReaderSettings(context),
-                ),
-                Tool(
-                  LocaleKeys.theme,
-                  p.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                  () => b.add(ToggleTheme()),
-                ),
-                Tool(
-                  LocaleKeys.bookmark,
-                  p.marks.contains(p.page)
-                      ? Icons.bookmark
-                      : Icons.bookmark_outline,
-                  () => b.add(Mark()),
                 ),
               ],
             ),
@@ -238,7 +343,8 @@ class ReaderControls extends StatelessWidget {
                                     b.add(const Pin(true));
                                     final n = await showDialog<int>(
                                       context: context,
-                                      builder: (_) => const JumpDialog(),
+                                      builder: (_) =>
+                                          JumpDialog(current: p.page),
                                     );
                                     if (!context.mounted) return;
                                     b.add(const Pin(false));

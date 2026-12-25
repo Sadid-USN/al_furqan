@@ -5,6 +5,9 @@ abstract final class Mushaf {
   static const id = 4, kfgqpc = 5;
   static const defaultId = kfgqpc;
   static const supported = [defaultId, id];
+  static const hizbs = 60,
+      quartersPerHizb = 4,
+      quarters = hizbs * quartersPerHizb;
   static const first = 1, last = 604, surahs = 114, lines = 15;
   static bool valid(int n) => n >= first && n <= last;
 }
@@ -37,6 +40,22 @@ extension Reference on Verse {
   bool precedes(Verse other) =>
       surah < other.surah || surah == other.surah && ayah < other.ayah;
 }
+
+enum TajweedRule {
+  silent,
+  normal,
+  permissible,
+  necessary,
+  obligatory,
+  qalqalah,
+  ikhfaShafawi,
+  ikhfa,
+  iqlab,
+  idgham,
+  ghunnah,
+}
+
+typedef TajweedRun = ({String text, TajweedRule? rule});
 
 typedef Word = ({Verse ref, String text, int line, int position, bool end});
 
@@ -87,12 +106,21 @@ abstract class Leaf with _$Leaf {
     int number,
     List<Word> words, {
     @Default(Mushaf.id) int mushaf,
+    @Default({}) Map<Word, List<TajweedRun>> tajweed,
     @Default([]) List<int> juz,
     @Default([]) List<int> hizb,
+    @Default([]) List<int> rubElHizb,
     @Default({}) Map<int, int> titles,
     @Default({}) Set<int> centeredLines,
     @Default({}) Map<int, String> openings,
   }) = _Leaf;
+  int? get quarter {
+    if (rubElHizb.isEmpty || hizb.isEmpty) return null;
+    final index = rubElHizb.first - 1;
+    if (index ~/ Mushaf.quartersPerHizb + 1 != hizb.first) return null;
+    return index % Mushaf.quartersPerHizb + 1;
+  }
+
   List<Verse> get refs =>
       words.map((w) => w.ref).toSet().toList(growable: false);
   bool partial(Verse ref) =>
@@ -106,6 +134,7 @@ abstract class Position with _$Position {
     @Default(Mushaf.first) int page,
     @Default(false) bool back,
     @Default(false) bool dark,
+    @Default(false) bool tajweed,
     @Default(false) bool informed,
     @Default(<int>{}) Set<int> marks,
     Edition? edition,
@@ -146,6 +175,7 @@ abstract interface class ReaderRepository {
   Future<List<Chapter>> chapters();
   Future<List<Edition>> editions(bool tafsir);
   Future<List<Voice>> voices(Verse ref);
+  Future<String?> downloadedNote(Chapter chapter, Verse ref, Edition edition);
   Future<Map<Verse, String>> notes(int chapter, Edition edition);
   Future<Recording> recording(Verse ref, Voice voice);
   void cancelPagesExcept(int number);
@@ -170,5 +200,46 @@ class ReadPage {
         ),
       ),
     );
+  }
+}
+
+extension VerseReading on ReadPage {
+  // Resolve page continuations before exporting. Never share a fragment.
+  Future<String> completeVerse(Leaf page, Verse ref) async {
+    final words = page.words.where((w) => w.ref == ref).toList();
+    if (words.isEmpty) throw Failure.unavailable;
+    Future<List<Word>> part(int number) async {
+      if (!Mushaf.valid(number)) throw Failure.invalid;
+      final next = await repository.page(number);
+      if (next.number != number || next.mushaf != page.mushaf) {
+        throw Failure.invalid;
+      }
+      final result = next.words.where((w) => w.ref == ref).toList();
+      if (result.isEmpty) throw Failure.invalid;
+      return result;
+    }
+
+    var first = page.number;
+    var last = first;
+    while (words.first.position > 1) {
+      final previous = await part(--first);
+      if (previous.last.position + 1 != words.first.position) {
+        throw Failure.invalid;
+      }
+      words.insertAll(0, previous);
+    }
+    while (!words.last.end) {
+      final next = await part(++last);
+      if (next.first.position != words.last.position + 1) throw Failure.invalid;
+      words.addAll(next);
+    }
+    if (words.length < 2) throw Failure.invalid;
+    for (final (index, word) in words.indexed) {
+      if (word.position != index + 1 ||
+          word.end != (index == words.length - 1)) {
+        throw Failure.invalid;
+      }
+    }
+    return words.take(words.length - 1).map((w) => w.text).join(' ');
   }
 }

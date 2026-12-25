@@ -34,6 +34,11 @@ final class Expire extends ReaderEvent {}
 
 final class Mark extends ReaderEvent {}
 
+final class SetTajweed extends ReaderEvent {
+  const SetTajweed(this.enabled);
+  final bool enabled;
+}
+
 final class ToggleTheme extends ReaderEvent {}
 
 final class Informed extends ReaderEvent {}
@@ -317,6 +322,8 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
         final marks = Set.of(p.marks);
         if (!marks.add(p.page)) marks.remove(p.page);
         next = p.copyWith(marks: marks);
+      case SetTajweed(:final enabled):
+        next = p.copyWith(tajweed: enabled);
       case ToggleTheme():
         next = p.copyWith(dark: !p.dark);
       case Lookup(:final query):

@@ -33,6 +33,14 @@ final class _Resolved extends AudioEvent {
   final Failure? error;
 }
 
+final class PreviewVoice extends AudioEvent {
+  PreviewVoice(this.voice, this.ref);
+  final Voice voice;
+  final Verse ref;
+}
+
+final class StopPreview extends AudioEvent {}
+
 final class PauseResume extends AudioEvent {}
 
 final class Seek extends AudioEvent {
@@ -46,8 +54,6 @@ final class Speed extends AudioEvent {
 }
 
 final class Repeat extends AudioEvent {}
-
-final class SaveAudio extends AudioEvent {}
 
 final class _Word extends AudioEvent {
   _Word(this.track, this.position);
@@ -66,15 +72,14 @@ abstract class AudioState with _$AudioState {
   const AudioState._();
   const factory AudioState({
     @Default([]) List<Verse> queue,
+    int? preview,
     @Default(0) int index,
     int? page,
     Verse? continuationAfter,
     @Default(false) bool repeat,
     @Default(1.0) double speed,
     @Default(Playback.idle) Playback status,
-    @Default(false) bool saving,
     int? word,
-    Recording? saved,
     Recording? recording,
     Failure? error,
   }) = _AudioState;
@@ -99,10 +104,9 @@ class QuranAudioBloc extends Bloc<AudioEvent, AudioState> {
   QuranAudioBloc(this.repo, this.player) : super(const AudioState()) {
     on<AudioEvent>(
       _handle,
-      transformer: (events, mapper) =>
-          events.where((e) => e is! SaveAudio).asyncExpand(mapper),
+      transformer: (events, mapper) => events.asyncExpand(mapper),
     );
-    on<SaveAudio>(_download);
+
     _subscription = player.status.listen((value) {
       if (!isClosed && _acceptStatus) add(_Status(_source, value));
     });
@@ -115,25 +119,6 @@ class QuranAudioBloc extends Bloc<AudioEvent, AudioState> {
   int _source = 0;
   Voice? _voice;
   bool _playingObserved = false;
-
-  Future<void> _download(SaveAudio event, Emitter<AudioState> emit) async {
-    final track = state.recording;
-    if (track == null || state.saving) return;
-    emit(state.copyWith(saving: true, error: null));
-    try {
-      await player.download(track);
-      if (!emit.isDone) emit(state.copyWith(saved: track, saving: false));
-    } on Exception catch (e) {
-      if (!emit.isDone) {
-        emit(
-          state.copyWith(
-            saving: false,
-            error: e is Failure ? e : Failure.storage,
-          ),
-        );
-      }
-    }
-  }
 
   Future<void> _replace(
     Emitter<AudioState> emit,
@@ -188,7 +173,16 @@ class QuranAudioBloc extends Bloc<AudioEvent, AudioState> {
   Future<void> _handle(AudioEvent event, Emitter<AudioState> emit) async {
     try {
       switch (event) {
+        case PreviewVoice(:final voice, :final ref):
+          if (state.repeat) await player.repeat(false);
+          emit(state.copyWith(preview: voice.id, repeat: false));
+          await _replace(emit, [ref], voice, 0, page: null);
+        case StopPreview():
+          if (state.preview == null) return;
+          await _replace(emit, const [], null, 0, page: null);
+          emit(state.copyWith(preview: null));
         case AudioPageChanged(:final refs, :final page, :final error):
+          if (state.preview != null) return;
           if (state.status == Playback.idle) return;
           final advancing = page != null && page == state.nextPage;
           final follow =
@@ -240,6 +234,7 @@ class QuranAudioBloc extends Bloc<AudioEvent, AudioState> {
           await _replace(emit, refs, _voice, start, page: page);
         case Listen(:final queue, :final voice, :final index, :final page):
           if (index < 0 || index >= queue.length) return;
+          if (state.preview != null) emit(state.copyWith(preview: null));
           await _replace(emit, queue, voice, index, page: page);
         case _Resolved(:final source, :final track, :final error):
           if (source != _source) return;
@@ -306,8 +301,6 @@ class QuranAudioBloc extends Bloc<AudioEvent, AudioState> {
               page: state.page,
             );
           }
-        case SaveAudio():
-          return;
       }
     } on Exception catch (e) {
       if (!emit.isDone) {

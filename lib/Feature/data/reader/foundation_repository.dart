@@ -277,22 +277,75 @@ class FoundationRepository
   }
 
   @override
-  Future<Map<Verse, String>> notes(int chapter, Edition edition) async {
-    final r = (
-      group: edition.tafsir ? 'tafsirs' : 'translations',
-      id: identifier(int.tryParse(edition.id)),
+  Future<String?> downloadedNote(
+    Chapter chapter,
+    Verse ref,
+    Edition edition,
+  ) async {
+    if (chapter.number != ref.surah) throw Failure.invalid;
+    final local = sync;
+    if (local == null) return null;
+    final r = _editionResource(edition);
+    final rows = await local.rows(
+      r,
+      edition.tafsir ? 'tafsir' : 'translation',
+      ref.surah,
     );
+    return (await _decodeEdition(r, chapter, edition, rows, only: ref))[ref];
+  }
+
+  // A grouped commentary can begin in a previous surah. Resolve its parent
+  // within the same snapshot without adding the parent's verse to this page.
+  Future<Map<Verse, String>> _decodeEdition(
+    Resource r,
+    Chapter chapter,
+    Edition edition,
+    List<Json> rows, {
+    Verse? only,
+  }) async {
+    final selected = only == null
+        ? rows
+        : rows.where((row) => row['verse_key'] == only.key).toList();
+    if (only != null && selected.isEmpty) return {};
+    final parents = <Json>[];
+    if (edition.tafsir) {
+      final chapters = <int>{};
+      for (final row in selected) {
+        if (row['text'] == null || row['text'] == '') {
+          chapters.add(reference(row['group_verse_key_from']).surah);
+        }
+      }
+      for (final number in chapters) {
+        if (number == chapter.number) {
+          if (only != null) parents.addAll(rows);
+        } else {
+          parents.addAll(await sync!.rows(r, 'tafsir', number));
+        }
+      }
+    }
+    return decodeNotes(
+      {'group': r.group, 'id': r.id, 'rows': selected},
+      chapter,
+      edition,
+      parents: parents,
+    );
+  }
+
+  Resource _editionResource(Edition edition) => (
+    group: edition.tafsir ? 'tafsirs' : 'translations',
+    id: identifier(int.tryParse(edition.id)),
+  );
+
+  @override
+  Future<Map<Verse, String>> notes(int chapter, Edition edition) async {
+    final r = _editionResource(edition);
     final info = (await chapters())[chapter - 1];
     final rows = await _resource(
       r,
       edition.tafsir ? 'tafsir' : 'translation',
       chapter,
     );
-    final notes = decodeNotes(
-      {'group': r.group, 'id': r.id, 'rows': rows},
-      info,
-      edition,
-    );
+    final notes = await _decodeEdition(r, info, edition, rows);
     await _remember(edition, r);
     return notes;
   }

@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'Feature/data/reader/player.dart';
+import 'Feature/data/reader/audio_library.dart';
+import 'Feature/presentation/reader/download_bloc.dart';
 import 'Feature/data/reader/storage.dart';
 import 'Feature/data/reader/sync.dart';
 import 'Feature/data/reader/foundation_repository.dart';
@@ -35,17 +37,19 @@ Future<void> main() async {
     ),
   );
   final store = SqliteStore();
+  final sync = ContentSync(api, store);
   runApp(
     MyApp(
       repository: FoundationRepository(
         api,
         store,
-        sync: ContentSync(api, store),
+        sync: sync,
         reconnect: Connectivity().onConnectivityChanged.where(
           (states) => states.any((s) => s != ConnectivityResult.none),
         ),
       ),
       createPlayer: ReaderPlayer.new,
+      library: LocalAudioLibrary(sync),
     ),
   );
 }
@@ -55,10 +59,12 @@ class MyApp extends StatelessWidget {
     super.key,
     required this.repository,
     required this.createPlayer,
+    this.library,
     this.startLocale = AppLocales.english,
   });
   final Locale startLocale;
   final ReaderRepository repository;
+  final AudioLibrary? library;
   final Recitation Function() createPlayer;
   @override
   Widget build(BuildContext context) => RepositoryProvider<ReaderRepository>(
@@ -71,6 +77,7 @@ class MyApp extends StatelessWidget {
               QuranReaderBloc(ReadPage(repository), timeout: R.autoHide)
                 ..add(OpenReader()),
         ),
+        BlocProvider(create: (_) => DownloadBloc(library, repository)),
         BlocProvider(create: (_) => QuranAudioBloc(repository, createPlayer())),
       ],
       child: EasyLocalization(

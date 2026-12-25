@@ -11,6 +11,9 @@ class AudioControls extends StatelessWidget {
       (QuranAudioBloc b) => b.state.copyWith(word: null),
     );
     final reader = context.watch<QuranReaderBloc>().state;
+    final download = context.select(
+      (DownloadBloc b) => (job: b.state.busy, error: b.state.failure),
+    );
     final refs = reader.current?.refs;
     final track = a.recording;
     final voice = track?.voice ?? reader.position.voice;
@@ -65,51 +68,42 @@ class AudioControls extends StatelessWidget {
             ),
           Row(
             children: [
+              if (!expanded) ...[button, const SizedBox(width: R.m)],
+              if (expanded) ...[
+                const _Headphones(),
+                const SizedBox(width: R.s),
+              ],
               Expanded(
                 child: Tooltip(
                   message: LocaleKeys.chooseVoice.tr(context: context),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(R.radius),
                     onTap: refs == null ? null : choose,
+                    borderRadius: BorderRadius.circular(R.radius),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: R.touch),
                       child: Row(
+                        mainAxisAlignment: expanded
+                            ? MainAxisAlignment.start
+                            : MainAxisAlignment.end,
                         children: [
-                          CircleAvatar(
-                            radius: R.radius,
-                            backgroundColor: context.colors.primary.withAlpha(
-                              22,
-                            ),
-                            child: Icon(
-                              Icons.headphones_rounded,
-                              color: context.colors.primary,
+                          Flexible(
+                            child: Text(
+                              voice?.name ??
+                                  LocaleKeys.chooseVoice.tr(context: context),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: context.colors.onSurface,
+                                  ),
                             ),
                           ),
-                          const SizedBox(width: R.m),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  voice?.name ??
-                                      LocaleKeys.chooseVoice.tr(
-                                        context: context,
-                                      ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleSmall
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: context.colors.onSurface,
-                                      ),
-                                ),
-                                Text(
-                                  LocaleKeys.credit.tr(context: context),
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: context.paper.label),
-                                ),
-                              ],
-                            ),
+                          const SizedBox(width: R.xs),
+                          Icon(
+                            Icons.expand_more_rounded,
+                            size: R.body,
+                            color: context.colors.primary,
                           ),
                         ],
                       ),
@@ -117,6 +111,10 @@ class AudioControls extends StatelessWidget {
                   ),
                 ),
               ),
+              if (!expanded) ...[
+                const SizedBox(width: R.s),
+                if (download.job is! SaveSurah) const _Headphones(),
+              ],
               if (ref != null) ...[
                 const SizedBox(width: R.s),
                 DecoratedBox(
@@ -136,24 +134,24 @@ class AudioControls extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (a.saving)
-                  const AlFrurqanLoader(size: R.touch)
-                else
-                  Tool(
-                    track != null && a.saved == track
-                        ? LocaleKeys.saved
-                        : LocaleKeys.download,
-                    track != null && a.saved == track
-                        ? Icons.download_done_rounded
-                        : Icons.file_download_outlined,
-                    track == null || a.saved == track
-                        ? null
-                        : () => audio.add(SaveAudio()),
-                  ),
-              ] else
-                button,
+                const SizedBox(width: R.s),
+              ],
+              if (download.job case final SaveSurah job)
+                AudioDownloadRing(job: job)
+              else if (ref != null)
+                _SaveButton(
+                  track: track,
+                  chapter: reader.chapters
+                      .where((c) => c.number == ref.surah)
+                      .firstOrNull,
+                ),
             ],
           ),
+          if (download.error case final error?)
+            Text(
+              error.labelKey.tr(context: context),
+              style: TextStyle(color: context.colors.error),
+            ),
           if (expanded) ...[
             if (track != null)
               PlaybackSlider(key: ValueKey(track.ref))
@@ -282,6 +280,43 @@ class PlaybackSlider extends HookWidget {
         ),
         Text(_time(duration), style: style),
       ],
+    );
+  }
+}
+
+class _Headphones extends StatelessWidget {
+  const _Headphones();
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: CircleAvatar(
+      radius: R.radius,
+      backgroundColor: context.colors.primary.withAlpha(22),
+      child: Icon(Icons.headphones_rounded, color: context.colors.primary),
+    ),
+  );
+}
+
+class _SaveButton extends StatelessWidget {
+  const _SaveButton({required this.track, required this.chapter});
+  final Recording? track;
+  final Chapter? chapter;
+
+  @override
+  Widget build(BuildContext context) {
+    final bloc = context.watch<DownloadBloc>();
+    final voice = track?.voice;
+    final surah = chapter;
+    final saved =
+        voice != null &&
+        surah != null &&
+        bloc.state.copies[(voice: voice.id, surah: surah.number)]?.count ==
+            surah.count;
+    return Tool(
+      saved ? LocaleKeys.saved : LocaleKeys.download,
+      saved ? Icons.download_done_rounded : Icons.file_download_outlined,
+      saved || voice == null || surah == null || bloc.state.busy != null
+          ? null
+          : () => bloc.add(SaveSurah(voice, surah)),
     );
   }
 }

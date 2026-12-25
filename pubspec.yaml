@@ -16,6 +16,7 @@ dependencies:
   flutter_bloc: ^9.1.4
   flutter_hooks: ^0.21.4
   sqflite: ^2.4.8
+  share_plus: ^13.3.1
   just_audio: ^0.10.6
   audio_session: ^0.2.4
   path_provider: ^2.1.7

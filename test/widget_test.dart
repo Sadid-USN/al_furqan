@@ -1,13 +1,18 @@
 import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:al_furqan/Feature/presentation/reader/verse_card.dart';
 
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:al_furqan/Feature/data/reader/contract.dart';
 import 'package:al_furqan/Feature/data/reader/storage.dart';
+import 'package:al_furqan/Feature/data/reader/tajweed.dart';
 import 'package:al_furqan/Feature/domain/reader/audio.dart';
 import 'package:al_furqan/Feature/domain/reader/reader.dart';
 import 'package:al_furqan/Feature/presentation/reader/audio_bloc.dart';
 import 'package:al_furqan/Feature/presentation/reader/controls.dart';
+import 'package:al_furqan/Feature/presentation/reader/download_bloc.dart';
 import 'package:al_furqan/Feature/presentation/reader/paper.dart';
 import 'package:al_furqan/Feature/presentation/reader/reader_bloc.dart';
 import 'package:al_furqan/Feature/presentation/reader/quran_reader_page.dart';
@@ -64,12 +69,37 @@ class ShortSpread extends Repository {
   }
 }
 
+class _Parts extends Repository {
+  _Parts(this.parts);
+  final List<Leaf> parts;
+  @override
+  Future<Leaf> page(int n) async => parts[n - 1];
+}
+
 class OfflineBooks extends Repository {
   @override
   Future<List<Edition>> downloadedEditions(bool tafsir) async =>
       tafsir ? [sample] : [];
   @override
   Future<List<Edition>> editions(bool tafsir) async => throw Failure.offline;
+}
+
+class LocalVerseBooks extends OfflineBooks {
+  @override
+  Future<List<Edition>> downloadedEditions(bool tafsir) async => tafsir
+      ? [sample]
+      : [(name: 'Demo', id: 'sample', language: 'english', tafsir: false)];
+
+  @override
+  Future<String?> downloadedNote(
+    Chapter chapter,
+    Verse ref,
+    Edition edition,
+  ) async => ref.ayah == 3 ? '${edition.name} ${ref.key}' : null;
+
+  @override
+  Future<Map<Verse, String>> notes(int chapter, Edition edition) async =>
+      throw StateError('Preview must not fetch an edition');
 }
 
 class Repository extends Fake implements ReaderRepository {
@@ -139,6 +169,63 @@ class DelayedAudioRepository extends Repository {
     if (ref.surah == 2) await release.future;
     return super.recording(ref, voice);
   }
+}
+
+class PausedDownload extends DemoLibrary {
+  final stopped = Completer<void>();
+  @override
+  Future<void> download(
+    Voice voice,
+    Chapter chapter,
+    void Function(int) progress,
+  ) async {
+    progress(6);
+    await stopped.future;
+    throw Failure.cancelled;
+  }
+
+  @override
+  void cancel() => stopped.complete();
+}
+
+class MobileLibrary extends DemoLibrary implements AudioStorage {
+  @override
+  Future<bool> wifi() async => false;
+  @override
+  Stream<bool> get wifiChanges => const Stream.empty();
+  @override
+  Future<AudioSpace> space() async =>
+      (free: 5, total: 10, sizes: <AudioKey, int>{});
+}
+
+class DemoLibrary implements AudioLibrary {
+  final copies = <AudioKey, AudioCopy>{};
+  @override
+  Future<Map<AudioKey, AudioCopy>> inventory() async => copies;
+  @override
+  Future<void> download(
+    Voice voice,
+    Chapter chapter,
+    void Function(int) progress,
+  ) async {
+    copies[(voice: voice.id, surah: chapter.number)] = (
+      voice: voice,
+      count: chapter.count,
+    );
+    progress(chapter.count);
+  }
+
+  @override
+  Future<void> remove(int voice, {int? surah}) async {
+    copies.removeWhere(
+      (k, v) => k.voice == voice && (surah == null || k.surah == surah),
+    );
+  }
+
+  @override
+  void cancel() {}
+  @override
+  void close() {}
 }
 
 class Player extends Fake implements Recitation {
@@ -215,7 +302,54 @@ class RecoveringReader extends Repository implements ReaderUpdates {
   }
 }
 
+Future<void> openReciterDetails(
+  WidgetTester t,
+  Repository repo,
+  DemoLibrary library,
+) async {
+  await t.pumpWidget(
+    MyApp(repository: repo, createPlayer: Player.new, library: library),
+  );
+  await t.pumpAndSettle();
+  await t.tapAt(const Offset(110, 260));
+  await t.pump(const Duration(milliseconds: 450));
+  await t.pumpAndSettle();
+  await t.tap(find.byTooltip('Settings'));
+  await t.pumpAndSettle();
+  await t.ensureVisible(find.text('Reciters'));
+  await t.pumpAndSettle();
+  await t.tap(find.text('Reciters'));
+  await t.pumpAndSettle();
+  expect(find.text('Murattal'), findsWidgets);
+  await t.tap(find.widgetWithText(ChoiceChip, 'Murattal'));
+  await t.pumpAndSettle();
+  expect(find.text('Test'), findsOneWidget);
+  expect(find.text('Demo'), findsNothing);
+  await t.tap(find.byTooltip('Listen to a sample'));
+  await t.pumpAndSettle();
+  expect(find.byTooltip('Stop sample'), findsOneWidget);
+  await t.tap(find.byTooltip('Stop sample'));
+  await t.pumpAndSettle();
+  await t.tap(find.text('Test'));
+  await t.pumpAndSettle();
+}
+
 void main() {
+  test('Mobile downloads require explicit permission', () async {
+    final repo = Repository();
+    final library = MobileLibrary();
+    final bloc = DownloadBloc(library, repo);
+    addTearDown(bloc.close);
+    await bloc.stream.firstWhere((s) => s.busy == null);
+    final chapters = await repo.chapters();
+    const voice = (id: 1, name: 'Test', style: null);
+    for (final mobile in [false, true]) {
+      final done = bloc.stream.firstWhere((s) => s.busy == null);
+      bloc.add(SaveSelection(voice, chapters, mobile: mobile));
+      expect((await done).wifiRequired, !mobile);
+      expect(library.copies, hasLength(mobile ? chapters.length : 0));
+    }
+  });
   test('successful sync clears the previous connection error', () async {
     final repo = RecoveringReader();
     final bloc = QuranReaderBloc(ReadPage(repo))..add(OpenReader());
@@ -235,6 +369,319 @@ void main() {
     EasyLocalization.logger.enableBuildModes = [];
     await EasyLocalization.ensureInitialized();
   });
+  test('incomplete tajweed falls back to the entire original page', () {
+    final data = envelope(fixture(1));
+    final items = data['words'] as List<Json>;
+    for (final item in items.where(
+      (item) => item['char_type_name'] == 'word',
+    )) {
+      item['text_uthmani_tajweed'] = 'X<rule class=ikhafa>Y</rule>';
+    }
+    final complete = decodePage(data, 1);
+    expect(
+      complete.tajweed[complete.words.first]!.last.rule,
+      TajweedRule.ikhfa,
+    );
+    expect(complete.tajweed.containsKey(complete.words.last), isFalse);
+    items[2].remove('text_uthmani_tajweed');
+    final fallback = decodePage(data, 1);
+    expect(fallback.tajweed, isEmpty);
+    expect(fallback.words, complete.words);
+  });
+  test('tajweed keeps nested marks and rejects incomplete rules', () {
+    final runs = parseTajweed(
+      'A<rule class=madda_normal>B<rule class=custom-alef-maksora>C</rule>D</rule>E',
+    )!;
+    expect(runs.map((r) => r.text).join(), 'ABCDE');
+    expect(runs.map((r) => r.rule), [
+      null,
+      ...List.filled(3, TajweedRule.normal),
+      null,
+    ]);
+    for (final bad in [
+      null,
+      '',
+      '<rule class=slnt>A',
+      'A</rule>',
+      '<rule class=new>A</rule>',
+    ]) {
+      expect(parseTajweed(bad), isNull);
+    }
+    final saved = const SavedReader(
+      1,
+      false,
+      false,
+      true,
+      {},
+      null,
+      null,
+      tajweed: true,
+    ).toJson();
+    expect(SavedReader.fromJson(saved).position.tajweed, isTrue);
+    saved.remove('tajweed');
+    expect(SavedReader.fromJson(saved).position.tajweed, isFalse);
+  });
+  testWidgets('tajweed starts off and can be turned on and back off', (
+    t,
+  ) async {
+    final repo = Repository()..last = const Position(informed: true);
+    await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(300, 260));
+    await t.pump(const Duration(milliseconds: 450));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Settings'));
+    await t.pumpAndSettle();
+    final toggle = find.byType(SwitchListTile);
+    await t.ensureVisible(toggle);
+    await t.pumpAndSettle();
+    expect(t.widget<SwitchListTile>(toggle).value, isFalse);
+    expect(
+      t.getCenter(find.text('قٓ')).dx,
+      lessThan(t.getCenter(find.text('Show Tajweed colors')).dx),
+    );
+    for (final enabled in [true, false]) {
+      await t.tap(toggle);
+      await t.pumpAndSettle();
+      expect(t.widget<SwitchListTile>(toggle).value, enabled);
+      expect(repo.last.tajweed, enabled);
+    }
+  });
+  test('quarter follows the first verse and resets at the next hizb', () {
+    final base = leaf(1);
+    expect(base.quarter, isNull);
+    for (var i = 1; i <= 4; i++) {
+      expect(base.copyWith(rubElHizb: [i, i + 1]).quarter, i);
+    }
+    expect(base.copyWith(hizb: [2], rubElHizb: [5]).quarter, 1);
+    expect(base.copyWith(hizb: [1], rubElHizb: [5]).quarter, isNull);
+  });
+  testWidgets('page heading keeps hizb at the right margin', (t) async {
+    final repo = Repository()..last = const Position(informed: true, page: 1);
+    await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
+    await t.pumpAndSettle();
+    final heading = find.byType(PageHeading).first;
+    final hizb = find.descendant(of: heading, matching: find.text('Hizb 1'));
+    expect(
+      t.getTopRight(hizb).dx,
+      closeTo(t.getTopRight(heading).dx - R.xs, 0.1),
+    );
+  });
+  test('share joins contiguous words and excludes the end marker', () async {
+    final reader = ReadPage(Repository());
+    final page = leaf(1);
+    final ref = page.refs.first;
+    expect(await reader.completeVerse(page, ref), 'TEST1 TEST2 TEST3');
+    final continuation = Leaf(2, page.words.skip(2).take(2).toList());
+    final previous = Leaf(1, page.words.take(2).toList());
+    final parts = ReadPage(_Parts([previous, continuation]));
+    for (final part in [previous, continuation]) {
+      expect(await parts.completeVerse(part, ref), 'TEST1 TEST2 TEST3');
+    }
+    final gap = Leaf(2, page.words.skip(3).take(1).toList());
+    await expectLater(parts.completeVerse(gap, ref), throwsA(Failure.invalid));
+    await expectLater(
+      parts.completeVerse(continuation.copyWith(mushaf: Mushaf.kfgqpc), ref),
+      throwsA(Failure.invalid),
+    );
+  });
+  testWidgets('card exports distinct PNGs and grows for long verses', (
+    t,
+  ) async {
+    await t.runAsync(() async {
+      final images = <List<int>>[];
+      for (final (dark, long) in [
+        (false, false),
+        (true, false),
+        (true, true),
+      ]) {
+        final png = await VerseCard(
+          text: long ? 'TEST ' * 140 : 'TEST',
+          caption: 'Test 1:1',
+          credit: 'Test',
+          mushaf: Mushaf.id,
+          dark: dark,
+        ).png();
+        final info = await ui.ImmutableBuffer.fromUint8List(png);
+        final image = await ui.ImageDescriptor.encoded(info);
+        expect(image.width, 1200);
+        expect(image.height, long ? greaterThan(1500) : equals(1500));
+        image.dispose();
+        info.dispose();
+        images.add(png);
+      }
+      expect(images.first, isNot(equals(images[1])));
+    });
+  });
+  testWidgets('single surah starts immediately and cancels inside the row', (
+    t,
+  ) async {
+    final repo = Repository();
+    final library = PausedDownload();
+    await openReciterDetails(t, repo, library);
+    await t.tap(find.byTooltip('Download this surah').first);
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    final bar = find.byType(LinearProgressIndicator).last;
+    expect(
+      t.widget<LinearProgressIndicator>(bar).value,
+      6 / (await repo.chapters()).first.count,
+    );
+    final stop = find.byTooltip('Cancel download');
+    expect(
+      find.descendant(of: stop, matching: find.byIcon(Icons.close_rounded)),
+      findsOneWidget,
+    );
+    await t.tap(stop);
+    await t.pumpAndSettle();
+    expect(library.stopped.isCompleted, isTrue);
+    expect(library.copies, isEmpty);
+    expect(find.byTooltip('Download this surah'), findsWidgets);
+  });
+  testWidgets('reciters preview, style filter, download all and remove', (
+    t,
+  ) async {
+    final repo = Repository();
+    final library = DemoLibrary();
+    await library.download(
+      (id: 1, name: 'Solo', style: null),
+      (await repo.chapters()).first,
+      (_) {},
+    );
+    await openReciterDetails(t, repo, library);
+    expect(find.text('Download all · 113'), findsOneWidget);
+    await t.tap(find.text('Download all · 113'));
+    await t.pumpAndSettle();
+    expect(find.text('Download surahs · 113'), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(library.copies.length, 1);
+    await t.tap(find.text('Download all · 113'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Download'));
+    await t.pumpAndSettle();
+    expect(library.copies.length, 114);
+    await t.tap(find.byTooltip('Delete this surah from this device?').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete'));
+    await t.pumpAndSettle();
+    expect(library.copies.length, 113);
+    await t.tap(find.byTooltip('Download this surah').first);
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+    expect(find.byIcon(Icons.remove_rounded), findsWidgets);
+    expect(library.copies.length, 114);
+    await t.tap(find.byTooltip('Delete all by this reciter'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete'));
+    await t.pumpAndSettle();
+    expect(library.copies, isEmpty);
+  });
+  testWidgets(
+    'download ring replaces the button without moving playback and cancels on tap',
+    (t) async {
+      final repo = Repository()
+        ..last = const Position(
+          informed: true,
+          voice: (id: 1, name: 'Demo', style: null),
+        );
+      final library = PausedDownload();
+      await t.pumpWidget(
+        MyApp(repository: repo, createPlayer: Player.new, library: library),
+      );
+      await t.pumpAndSettle();
+      await t.tapAt(const Offset(110, 260));
+      await t.pump(const Duration(milliseconds: 450));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Play'));
+      await t.pumpAndSettle();
+      final save = find.byTooltip('Download this surah');
+      final center = t.getCenter(save);
+      final slider = t.getCenter(find.byType(PlaybackSlider));
+      await t.tap(save);
+      await t.pumpAndSettle();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(t.getCenter(find.text('6/15')), center);
+      expect(
+        t.getSize(find.byTooltip('Cancel download')),
+        const Size.square(48),
+      );
+      expect(
+        t.getSize(
+          find
+              .ancestor(
+                of: find.text('6/15'),
+                matching: find.byType(CustomPaint),
+              )
+              .first,
+        ),
+        const Size.square(32),
+      );
+      expect(t.getCenter(find.byType(PlaybackSlider)), slider);
+      await t.tap(find.byTooltip('Cancel download'));
+      await t.pumpAndSettle();
+      expect(library.stopped.isCompleted, isTrue);
+      expect(save, findsOneWidget);
+    },
+  );
+  testWidgets(
+    'download current surah, confirm deletion in settings and keep the other reciter',
+    (t) async {
+      t.view.physicalSize = const Size(430, 970);
+      t.view.devicePixelRatio = 1;
+      addTearDown(() {
+        t.view.resetDevicePixelRatio();
+        t.view.resetPhysicalSize();
+      });
+      final repo = Repository()
+        ..last = const Position(
+          informed: true,
+          voice: (id: 1, name: 'A', style: null),
+        );
+      final library = DemoLibrary();
+      await library.download(
+        (id: 2, name: 'B', style: null),
+        (await repo.chapters()).first,
+        (_) {},
+      );
+      await t.pumpWidget(
+        MyApp(repository: repo, createPlayer: Player.new, library: library),
+      );
+      await t.pumpAndSettle();
+      await t.tapAt(const Offset(110, 260));
+      await t.pump(const Duration(milliseconds: 450));
+      await t.pumpAndSettle();
+      await t.tap(find.byIcon(Icons.headphones_rounded));
+      await t.pumpAndSettle();
+      expect(find.byTooltip('Play'), findsOneWidget);
+      await t.tap(find.byTooltip('Play'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Download this surah'));
+      await t.pumpAndSettle();
+      expect(library.copies[(voice: 1, surah: 1)]?.count, 15);
+      await t.tap(find.byTooltip('Settings'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Reciters'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Reciters'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(ChoiceChip, 'Murattal'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Test'));
+      await t.pumpAndSettle();
+      final remove = find
+          .byTooltip('Delete this surah from this device?')
+          .first;
+      await t.ensureVisible(remove);
+      await t.tap(remove);
+      await t.pumpAndSettle();
+      expect(library.copies, hasLength(2));
+      await t.tap(find.text('Delete'));
+      await t.pumpAndSettle();
+      expect(library.copies.keys.single.voice, 2);
+    },
+  );
   testWidgets('light first launch shows real download and save progress', (
     t,
   ) async {
@@ -271,18 +718,54 @@ void main() {
   });
 
   testWidgets(
+    'reader toolbar and page jump preserve navigation and reject invalid pages',
+    (t) async {
+      final repo = Repository()..last = const Position(informed: true, page: 2);
+      await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
+      await t.pumpAndSettle();
+      await t.tapAt(const Offset(300, 260));
+      await t.pump(const Duration(milliseconds: 450));
+      await t.pumpAndSettle();
+      expect(find.byTooltip('Bookmark'), findsNothing);
+      expect(find.text('Quran Foundation'), findsNothing);
+      expect(
+        t.getCenter(find.byTooltip('Settings')).dx,
+        greaterThan(t.getCenter(find.byTooltip('Surahs')).dx),
+      );
+      expect(
+        t.getCenter(find.byTooltip('Play')).dx,
+        lessThan(t.getCenter(find.text('Choose a reciter')).dx),
+      );
+      await t.tap(find.text('Page 2'));
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(find.byType(TextField)).controller!.text, '2');
+      await t.enterText(find.byType(TextField), '605');
+      await t.tap(find.text('Go'));
+      await t.pumpAndSettle();
+      expect(find.byType(JumpDialog), findsOneWidget);
+      expect(repo.last.page, 2);
+      await t.enterText(find.byType(TextField), '604');
+      await t.tap(find.text('Go'));
+      await t.pumpAndSettle();
+      expect(find.byType(JumpDialog), findsNothing);
+      expect(repo.last.page, 604);
+    },
+  );
+
+  testWidgets(
     'English by default, switch to Russian and persist without losing position',
     (t) async {
       final repo = Repository()..last = const Position(informed: true, page: 2);
       await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
       await t.pumpAndSettle();
-      expect(find.text('Surah Demo 2'), findsOneWidget);
+      expect(find.text('Demo 2'), findsOneWidget);
       await t.tapAt(const Offset(300, 260));
       await t.pump(const Duration(milliseconds: 450));
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Settings'));
       await t.pumpAndSettle();
-      expect(find.text('App language'), findsOneWidget);
+      expect(find.text('App language'), findsNothing);
+      expect(find.text('English'), findsOneWidget);
       final preferred = find.text('KFGQPC Hafs');
       final other = find.text('Uthmani Hafs');
       expect(t.getCenter(preferred).dy, lessThan(t.getCenter(other).dy));
@@ -299,14 +782,37 @@ void main() {
       await t.tap(preferred);
       await t.pumpAndSettle();
       expect(repo.selectedMushaf, Mushaf.kfgqpc);
-      await t.drag(find.byType(ListView).last, const Offset(0, -300));
+      await t.drag(find.byType(ListView).last, const Offset(0, -410));
       await t.pumpAndSettle();
       await t.tap(find.text('Clear cache'));
       await t.pumpAndSettle();
       expect(find.text('Cache cleared'), findsOneWidget);
+      final about = find.text('About the app');
+      final cache = find.text('Temporary cache');
+      expect(
+        t.getCenter(find.text('Reciters')).dy,
+        lessThan(t.getCenter(cache).dy),
+      );
+      expect(t.getCenter(cache).dy, lessThan(t.getCenter(about).dy));
+      expect(find.textContaining('Quran Foundation API'), findsNothing);
+      await t.ensureVisible(about);
+      await t.pumpAndSettle();
+      await t.tap(about);
+      await t.pumpAndSettle();
+      expect(find.text('Al-Furqan'), findsOneWidget);
+      expect(
+        find.textContaining('You can read downloaded editions'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Quran Foundation API'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(find.text('Cache cleared'), findsOneWidget);
       await t.drag(find.byType(ListView).last, const Offset(0, 300));
       await t.pumpAndSettle();
-      await t.tap(find.byType(DropdownButton<Locale>));
+      await t.ensureVisible(find.text('English'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('English'));
       await t.pumpAndSettle();
       await t.tap(find.text('Русский').last);
       await t.pumpAndSettle();
@@ -318,7 +824,7 @@ void main() {
       await EasyLocalization.ensureInitialized();
       await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
       await t.pumpAndSettle();
-      expect(find.text('Сура Demo 2'), findsOneWidget);
+      expect(find.text('Demo 2'), findsOneWidget);
     },
   );
   test('voice metadata preserves recording IDs and nullable styles', () {
@@ -520,6 +1026,12 @@ void main() {
     }
 
     await press('Play');
+    final middle = t.getCenter(find.byTooltip('Pause')).dx;
+    expect(
+      middle,
+      greaterThan(t.getCenter(find.byTooltip('Previous verse')).dx),
+    );
+    expect(middle, lessThan(t.getCenter(find.byTooltip('Next verse')).dx));
     expect(find.text('1:1'), findsOneWidget);
     expect(find.text('0:12'), findsOneWidget);
     await press('Pause');
@@ -669,6 +1181,42 @@ void main() {
     );
   }
   testWidgets(
+    'verse tools show only matching local notes without changing the page',
+    (t) async {
+      final repo = LocalVerseBooks();
+      await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
+      await t.pumpAndSettle();
+      await t.longPress(find.byType(VerseMarker).at(2));
+      await t.pumpAndSettle();
+      for (final (label, edition) in [
+        ('Translation', 'Demo'),
+        ('Tafsir', 'Test'),
+      ]) {
+        await t.tap(find.byTooltip(label));
+        await t.pumpAndSettle();
+        expect(find.text('$edition 1:3'), findsOneWidget);
+        expect(find.byType(VerseNote), findsOneWidget);
+        await t.tap(find.byTooltip('Close').last);
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.byTooltip('Close'));
+      await t.pumpAndSettle();
+      expect(repo.last.back, isFalse);
+      expect(repo.last.edition, isNull);
+      await t.longPress(find.byType(VerseMarker).first);
+      await t.pumpAndSettle();
+      expect(find.byTooltip('Translation'), findsNothing);
+      expect(find.byTooltip('Tafsir'), findsNothing);
+      expect(
+        t.getTopLeft(find.byTooltip('Play from this verse')).dy,
+        greaterThan(t.getBottomLeft(find.byType(VerseMarker).first).dy),
+      );
+      await t.tapAt(const Offset(10, 10));
+      await t.pumpAndSettle();
+      expect(find.byTooltip('Play from this verse'), findsNothing);
+    },
+  );
+  testWidgets(
     'long press selects a complete verse, then plays from that index',
     (t) async {
       final player = CompletingPlayer();
@@ -681,7 +1229,8 @@ void main() {
       await t.pumpAndSettle();
       await t.longPress(find.text('TEST2').at(2));
       await t.pumpAndSettle();
-      expect(find.text('Verse 1:3'), findsOneWidget);
+      expect(find.text('1:3'), findsOneWidget);
+      expect(find.byTooltip('Share verse'), findsOneWidget);
       expect(player.started, isEmpty);
       final highlight = t.element(find.byType(Original)).paper.highlight;
       final backgrounds = t.widgetList<AnimatedContainer>(
@@ -696,7 +1245,7 @@ void main() {
         ),
         hasLength(4),
       );
-      await t.tap(find.text('Play from this verse'));
+      await t.tap(find.byTooltip('Play from this verse'));
       await t.pumpAndSettle();
       expect(player.started, [leaf(1).refs[2]]);
       player.finish();
@@ -726,8 +1275,8 @@ void main() {
       await t.pumpAndSettle();
       await t.longPress(find.byType(VerseMarker).at(1));
       await t.pumpAndSettle();
-      expect(find.text('Аят 113:1'), findsOneWidget);
-      await t.tap(find.text('Только этот аят'));
+      expect(find.text('113:1'), findsOneWidget);
+      await t.tap(find.byTooltip('Только этот аят'));
       await t.pumpAndSettle();
       await t.tap(find.text('Муратталь'));
       await t.pumpAndSettle();
@@ -908,19 +1457,57 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      expect(find.text('Сура Demo 2'), findsOneWidget);
+      expect(find.text('Demo 2'), findsOneWidget);
       expect(find.text('Джуз 1'), findsOneWidget);
       expect(find.byType(SurahBanner), findsOneWidget);
       expect(find.byType(ArabicLine), findsNWidgets(13));
       expect(find.byType(VerseMarker), findsNWidgets(13));
+      final opening = find.descendant(
+        of: find.byType(Basmala),
+        matching: find.byType(Text),
+      );
       expect(
-        find.text(
-          leaf(1).words
-              .where((w) => w.ref.ayah == 1 && !w.end)
-              .map((w) => w.text)
-              .join(' '),
+        t.widget<Text>(opening).semanticsLabel,
+        leaf(1).words
+            .where((w) => w.ref.ayah == 1 && !w.end)
+            .map((w) => w.text)
+            .join(' '),
+      );
+      expect(t.widget<Text>(opening).data, '\ufdfd');
+      expect(
+        find.descendant(
+          of: find.byType(ArabicLine),
+          matching: find.byType(FittedBox),
         ),
-        findsOneWidget,
+        findsNothing,
+      );
+      final numbers = t.widgetList<Text>(
+        find.descendant(
+          of: find.byType(VerseMarker),
+          matching: find.byType(Text),
+        ),
+      );
+      expect(
+        numbers.map((label) => label.style?.fontFamily),
+        everyElement(ReaderAssets.font),
+      );
+      expect(
+        numbers.map((label) => label.style?.fontSize).toSet(),
+        hasLength(1),
+      );
+      expect(
+        t
+            .widgetList<ArabicLine>(find.byType(ArabicLine))
+            .map((line) => line.style.fontSize)
+            .toSet(),
+        hasLength(1),
+      );
+      expect(
+        List.generate(
+          13,
+          (i) => t.getSize(find.byType(VerseMarker).at(i)),
+        ).toSet(),
+        hasLength(1),
       );
       expect(t.getTopLeft(find.text('440')).dx, lessThan(25));
       expect(
@@ -1099,7 +1686,14 @@ void main() {
       await t.tapAt(const Offset(300, 260));
       await t.pump(const Duration(milliseconds: 450));
       await t.pumpAndSettle();
-      await t.tap(find.byTooltip('Суры'));
+      await t.tap(
+        find
+            .descendant(
+              of: find.byTooltip('Суры'),
+              matching: find.textContaining('TEST'),
+            )
+            .first,
+      );
       await t.pumpAndSettle();
       expect(t.getTopLeft(find.byType(TextField)).dy, lessThan(100));
       expect(find.text('Закладки'), findsOneWidget);

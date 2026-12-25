@@ -41,7 +41,7 @@ class ReaderPaper extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (leaf != null && !back) PageHeading(leaf: leaf, style: folio),
+            if (leaf != null && !back) PageHeading(leaf: leaf),
             Expanded(
               child: leaf == null
                   ? LoadStatus(error: error, loader: const ReaderLoader())
@@ -67,38 +67,104 @@ class ReaderPaper extends StatelessWidget {
 }
 
 class PageHeading extends StatelessWidget {
-  const PageHeading({super.key, required this.leaf, required this.style});
+  const PageHeading({super.key, required this.leaf});
   final Leaf leaf;
-  final TextStyle style;
+
   @override
   Widget build(BuildContext context) {
     final chapters = context.select((QuranReaderBloc b) => b.state.chapters);
-    final last = leaf.words.last.ref;
     final name = chapters.isEmpty
-        ? null
-        : chapters[last.surah - 1].transliteration;
-    final juz = leaf.juz.join('–');
-    return Row(
-      textDirection: TextDirection.ltr,
-      children: [
-        Expanded(
-          child: Text(
-            name == null
-                ? ''
-                : '${LocaleKeys.surahHeading.tr(context: context)} $name',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style,
-          ),
+        ? ''
+        : chapters[leaf.words.first.ref.surah - 1].english;
+    final ink = context.paper.ink;
+    final diameter = MediaQuery.textScalerOf(context).scale(R.heading);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: R.xs),
+      child: DefaultTextStyle(
+        style: TextStyle(
+          fontSize: R.heading,
+          fontWeight: FontWeight.w400,
+          height: R.textHeight,
+          letterSpacing: 0,
+          color: ink,
         ),
-        if (juz.isNotEmpty)
-          Text(
-            '${LocaleKeys.juzHeading.tr(context: context)} $juz',
-            style: style,
-          ),
-      ],
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            if (context.select(
+                  (QuranReaderBloc b) => b.state.position.tajweed,
+                ) &&
+                leaf.tajweed.isEmpty)
+              Tooltip(
+                message: LocaleKeys.tajweedUnavailable.tr(context: context),
+                child: Icon(Icons.info_outline, size: diameter, color: ink),
+              ),
+            Expanded(
+              child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (leaf.juz.isNotEmpty)
+                      Text(
+                        '${LocaleKeys.juz.tr(context: context)} ${leaf.juz.first}',
+                      ),
+                    if (leaf.hizb.isNotEmpty) ...[
+                      const SizedBox(width: R.xl),
+                      if (leaf.quarter case final quarter?) ...[
+                        Semantics(
+                          label: LocaleKeys.hizbQuarter.tr(
+                            context: context,
+                            args: ['$quarter'],
+                          ),
+                          child: CustomPaint(
+                            size: Size.square(diameter),
+                            painter: _Quarter(quarter, ink),
+                          ),
+                        ),
+                        const SizedBox(width: R.xs),
+                      ],
+                      Text(
+                        '${LocaleKeys.hizb.tr(context: context)} ${leaf.hizb.first}',
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
+}
+
+class _Quarter extends CustomPainter {
+  const _Quarter(this.quarter, this.ink);
+  final int quarter;
+  final Color ink;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    final pen = Paint()
+      ..color = ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = R.quarterStroke;
+    canvas.drawOval(bounds.deflate(R.quarterStroke / 2), pen);
+    canvas.drawArc(
+      bounds.deflate(R.quarterInset),
+      -math.pi / 2,
+      2 * math.pi * quarter / Mushaf.quartersPerHizb,
+      true,
+      pen..style = PaintingStyle.fill,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Quarter old) => quarter != old.quarter || ink != old.ink;
 }
 
 class Original extends StatelessWidget {
@@ -107,6 +173,24 @@ class Original extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chapters = context.select((QuranReaderBloc b) => b.state.chapters);
+    final enabled = context.select(
+      (QuranReaderBloc b) => b.state.position.tajweed,
+    );
+    final spans = <Word, TextSpan>{
+      if (enabled)
+        for (final entry in leaf.tajweed.entries)
+          entry.key: TextSpan(
+            children: [
+              for (final run in entry.value)
+                TextSpan(
+                  text: run.text,
+                  style: run.rule == null
+                      ? null
+                      : TextStyle(color: context.tajweedInk(run.rule!)),
+                ),
+            ],
+          ),
+    };
     final font = leaf.mushaf == Mushaf.kfgqpc
         ? ReaderAssets.hafs
         : ReaderAssets.font;
@@ -129,7 +213,23 @@ class Original extends StatelessWidget {
         final inset = ((bounds.maxHeight - height * Mushaf.lines) / 2)
             .clamp(0.0, bounds.maxWidth * R.maxPageInset)
             .toDouble();
-        final size = height / R.mushafLineHeight;
+        final preferred = height / R.mushafLineHeight;
+        final diameter = height * R.markDiameter;
+        final style = _pageStyle(
+          lines.values,
+          spans,
+          bounds.maxWidth,
+          diameter,
+          TextStyle(
+            inherit: false,
+            fontFamily: font,
+            fontWeight: FontWeight.normal,
+            fontSize: preferred,
+            height: R.textHeight,
+            color: c.paper.ink,
+            locale: Localizations.localeOf(c),
+          ),
+        );
         return InteractiveViewer(
           minScale: 1,
           maxScale: R.zoom,
@@ -148,10 +248,12 @@ class Original extends StatelessWidget {
                       child: lines.containsKey(i)
                           ? ArabicLine(
                               words: lines[i]!,
+                              spans: spans,
+                              lineHeight: height,
+                              pageWords: leaf.words,
                               centered: leaf.centeredLines.contains(i),
-                              font: font,
-                              size: size,
-                              width: bounds.maxWidth,
+                              style: style,
+                              diameter: diameter,
                             )
                           : titles.containsKey(i)
                           ? SizedBox(
@@ -162,26 +264,13 @@ class Original extends StatelessWidget {
                                 name: chapters.isEmpty
                                     ? titles[i]!.toString()
                                     : chapters[titles[i]! - 1].name,
-                                size: size,
+                                size: preferred,
                               ),
                             )
-                          : FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Transform.translate(
-                                offset: Offset(0, -size * R.verseLift),
-                                child: Text(
-                                  invocations[i]!,
-                                  textDirection: TextDirection.rtl,
-                                  textScaler: TextScaler.noScaling,
-                                  style: TextStyle(
-                                    fontSize: size,
-                                    fontFamily: font,
-                                    fontWeight: FontWeight.normal,
-                                    color: c.paper.ink,
-                                    height: R.textHeight,
-                                  ),
-                                ),
-                              ),
+                          : Basmala(
+                              source: invocations[i]!,
+                              width: bounds.maxWidth,
+                              height: height,
                             ),
                     ),
                   ),
@@ -193,7 +282,7 @@ class Original extends StatelessWidget {
     );
     // The bundled Mushaf fonts have only regular outlines. iOS Bold Text
     // otherwise synthesizes heavier strokes, including the vowel marks.
-    if (Theme.of(context).platform != TargetPlatform.iOS) return page;
+    if (!MediaQuery.boldTextOf(context)) return page;
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(boldText: false),
       child: page,
@@ -201,19 +290,83 @@ class Original extends StatelessWidget {
   }
 }
 
+// Measure the shaped words once per page layout. Reserve fixed space for
+// verse frames before fitting the same type size to every line.
+TextStyle _pageStyle(
+  Iterable<List<Word>> lines,
+  Map<Word, TextSpan> spans,
+  double width,
+  double diameter,
+  TextStyle preferred,
+) {
+  final painter = TextPainter(
+    textDirection: TextDirection.rtl,
+    maxLines: 1,
+    locale: preferred.locale,
+  );
+  final size = preferred.fontSize!;
+  var scale = 1.0;
+  try {
+    for (final line in lines) {
+      var available = width - R.rule;
+      var needed = line.length * size * R.lineGap;
+      for (final word in line) {
+        if (word.end) {
+          available -= diameter;
+        } else {
+          painter.text = TextSpan(
+            text: spans.containsKey(word) ? null : word.text,
+            children: spans[word]?.children,
+            style: preferred,
+          );
+          painter.layout();
+          needed += painter.width;
+        }
+      }
+      if (needed > available && needed > 0) {
+        scale = math.min(scale, available / needed);
+      }
+    }
+    return preferred.copyWith(fontSize: size * scale.clamp(0.0, 1.0));
+  } finally {
+    painter.dispose();
+  }
+}
+
 class ArabicLine extends StatelessWidget {
   const ArabicLine({
     super.key,
     required this.words,
+    required this.spans,
+    required this.lineHeight,
+    required this.pageWords,
     required this.centered,
-    required this.font,
-    required this.size,
-    required this.width,
+    required this.style,
+    required this.diameter,
   });
+  final Map<Word, TextSpan> spans;
   final List<Word> words;
+  final double lineHeight;
+  final List<Word> pageWords;
+
+  void _select(BuildContext context, Verse ref) {
+    final box = context.findRenderObject()! as RenderBox;
+    final line = words.first.line;
+    final first = pageWords.firstWhere((w) => w.ref == ref).line;
+    final last = pageWords.lastWhere((w) => w.ref == ref).line;
+    final center = box.size.height / 2;
+    final top = box.localToGlobal(
+      Offset(0, center + (first - line - .5) * lineHeight),
+    );
+    final bottom = box.localToGlobal(
+      Offset(box.size.width, center + (last - line + .5) * lineHeight),
+    );
+    VerseSelectionDialog.open(context, ref, Rect.fromPoints(top, bottom));
+  }
+
   final bool centered;
-  final String font;
-  final double size, width;
+  final TextStyle style;
+  final double diameter;
   @override
   Widget build(BuildContext context) {
     final selected = context.watch<VerseSelectionBloc>().state;
@@ -223,13 +376,7 @@ class ArabicLine extends StatelessWidget {
           ? (ref: ref, word: b.state.word)
           : null;
     });
-    final style = TextStyle(
-      fontFamily: font,
-      fontWeight: FontWeight.normal,
-      fontSize: size,
-      height: R.textHeight,
-      color: context.paper.ink,
-    );
+    final size = style.fontSize!;
     final short = centered || (words.length < 5 && words.last.end);
     return Semantics(
       label: words.map((w) => w.text).join(' '),
@@ -241,65 +388,61 @@ class ArabicLine extends StatelessWidget {
               args: [ref.key],
             ),
           ): () =>
-              VerseSelectionDialog.open(context, ref),
+              _select(context, ref),
       },
       textDirection: TextDirection.rtl,
       excludeSemantics: true,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minWidth: short ? 0 : width),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            textDirection: TextDirection.rtl,
-            children: [
-              for (final word in words)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onLongPressStart: (details) => VerseSelectionDialog.open(
-                    context,
-                    word.ref,
-                    y: details.globalPosition.dy,
+      child: Row(
+        mainAxisSize: short ? MainAxisSize.min : MainAxisSize.max,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        textDirection: TextDirection.rtl,
+        children: [
+          for (final word in words)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onLongPress: () => _select(context, word.ref),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: size * R.lineGap / 2),
+                child: AnimatedContainer(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : R.turn,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(R.s),
+                    color:
+                        (selected != null
+                            ? word.ref == selected
+                            : word.ref == active?.ref &&
+                                  (active?.word == null ||
+                                      !word.end &&
+                                          word.position <= active!.word!))
+                        ? context.paper.highlight
+                        : context.paper.page.withAlpha(0),
                   ),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: size * R.lineGap / 2,
-                    ),
-                    child: AnimatedContainer(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : R.turn,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(R.s),
-                        color:
-                            (selected != null
-                                ? word.ref == selected
-                                : word.ref == active?.ref &&
-                                      (active?.word == null ||
-                                          !word.end &&
-                                              word.position <= active!.word!))
-                            ? context.paper.highlight
-                            : context.paper.page.withAlpha(0),
-                      ),
-                      child: word.end
-                          ? VerseMarker(text: word.text, size: size)
-                          : Transform.translate(
-                              offset: Offset(0, -size * R.verseLift),
-                              child: Text(
-                                word.text,
-                                style: style,
-                                textDirection: TextDirection.rtl,
-                                textScaler: TextScaler.noScaling,
-                                softWrap: false,
-                              ),
-                            ),
-                    ),
-                  ),
+                  child: word.end
+                      ? VerseMarker(text: word.text, size: diameter)
+                      : Transform.translate(
+                          offset: Offset(0, -size * R.verseLift),
+                          child: spans[word] != null
+                              ? Text.rich(
+                                  spans[word]!,
+                                  style: style,
+                                  textDirection: TextDirection.rtl,
+                                  textScaler: TextScaler.noScaling,
+                                  softWrap: false,
+                                )
+                              : Text(
+                                  word.text,
+                                  style: style,
+                                  textDirection: TextDirection.rtl,
+                                  textScaler: TextScaler.noScaling,
+                                  softWrap: false,
+                                ),
+                        ),
                 ),
-            ],
-          ),
-        ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -313,27 +456,24 @@ class VerseMarker extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = context.paper.ink;
     return SizedBox.square(
-      dimension: size * R.markScale,
+      dimension: size,
       child: CustomPaint(
         painter: _VerseFrame(ink),
         child: Align(
-          alignment: const Alignment(0, .10),
-          child: FractionallySizedBox(
-            widthFactor: .59,
-            heightFactor: .49,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                text,
-                textDirection: TextDirection.rtl,
-                textScaler: TextScaler.noScaling,
-                style: TextStyle(
-                  fontSize: size * R.markText,
-                  fontWeight: FontWeight.w600,
-                  height: 1,
-                  color: ink,
-                ),
-              ),
+          alignment: const Alignment(0, .20),
+          child: Text(
+            text,
+            textDirection: TextDirection.rtl,
+            textScaler: TextScaler.noScaling,
+            softWrap: false,
+            style: TextStyle(
+              inherit: false,
+              // Hafs shapes digits into its own frame. Amiri keeps them plain.
+              fontFamily: ReaderAssets.font,
+              fontSize: size * R.markText,
+              fontWeight: FontWeight.normal,
+              height: 1,
+              color: ink,
             ),
           ),
         ),
