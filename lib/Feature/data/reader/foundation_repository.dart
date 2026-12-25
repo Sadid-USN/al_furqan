@@ -11,7 +11,15 @@ import 'storage.dart';
 Future<T> _parse<T>(String raw, T Function(Json) parse) =>
     Isolate.run(() => checked(() => parse(envelope(jsonDecode(raw)))));
 
-class FoundationRepository implements ReaderRepository, ReaderUpdates {
+class FoundationRepository
+    implements ReaderRepository, ReaderUpdates, ReaderPreparation {
+  @override
+  Stream<Preparation?> get preparation =>
+      sync?.progress
+          .where((event) => event.resource == core || event.resource == _layout)
+          .map((event) => event.value) ??
+      const Stream.empty();
+
   final _revisions = StreamController<void>.broadcast();
   @override
   Stream<void> get revisions => _revisions.stream;
@@ -134,12 +142,12 @@ class FoundationRepository implements ReaderRepository, ReaderUpdates {
         try {
           await s.ensure(resource);
         } on Failure catch (e) {
-          if (e == Failure.offline) rethrow;
+          if (e.isConnectionError) rethrow;
           wait = const Duration(minutes: 30);
         }
       }
     } on Failure catch (e) {
-      wait = e == Failure.offline
+      wait = e.isConnectionError
           ? const Duration(minutes: 1)
           : const Duration(minutes: 30);
     } finally {
@@ -311,6 +319,7 @@ class FoundationRepository implements ReaderRepository, ReaderUpdates {
     await _network?.cancel();
     api.close();
     await _refresh;
+    await sync?.closeProgress();
     await _revisions.close();
     await store.close();
   }

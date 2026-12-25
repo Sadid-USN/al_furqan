@@ -43,6 +43,79 @@ void main() {
   late SqliteStore store;
   setUp(() => store = SqliteStore(path: inMemoryDatabasePath));
   tearDown(() => store.close());
+  test(
+    'layout import reports real batch counts and skips a fresh cache',
+    () async {
+      final dio = Dio(
+        BaseOptions(baseUrl: 'https://demo.invalid/reader/production/'),
+      );
+      final api = FoundationApi(dio);
+      addTearDown(api.close);
+      final sync = ContentSync(api, store);
+      final updates = <Preparation?>[];
+      final subscription = sync.progress.listen(
+        (event) => updates.add(event.value),
+      );
+      addTearDown(subscription.cancel);
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (r, h) {
+            r.onReceiveProgress?.call(200000, -1);
+            h.resolve(
+              Response<String>(
+                requestOptions: r,
+                statusCode: 200,
+                data: jsonEncode({
+                  'data': {
+                    'group': layout.group,
+                    'id': layout.id,
+                    'checkpoint': 'demo',
+                    'changes': [
+                      {
+                        'op': 'replace',
+                        'rows': [
+                          for (int i = 1; i <= Mushaf.last; i++) ...[
+                            {'id': i, 'record_type': 'mushaf_page'},
+                            {
+                              'id': i,
+                              'record_type': 'mushaf_word',
+                              'page_number': i,
+                              'text': 'Test',
+                              'word_id': i,
+                            },
+                          ],
+                        ],
+                      },
+                    ],
+                  },
+                }),
+              ),
+            );
+          },
+        ),
+      );
+      await sync.ensure(layout);
+      await sync.ensure(layout);
+      await sync.closeProgress();
+      expect(
+        updates.whereType<Preparation>().map((p) => p.step).toSet().toList(),
+        [
+          PreparationStep.downloadLayout,
+          PreparationStep.checkLayout,
+          PreparationStep.saveLayout,
+        ],
+      );
+      expect(updates[1]?.bytes, 200000);
+      expect(
+        updates
+            .whereType<Preparation>()
+            .map((p) => p.fraction)
+            .whereType<double>(),
+        [0, 500 / 1208, 1000 / 1208, 1],
+      );
+      expect(updates.last, isNull);
+    },
+  );
   test('opening uses only the complete first verse without the marker', () {
     final first = decodePage(envelope(fixture(1)), 1);
     expect(openingText(first), 'TEST1 TEST2 TEST3');

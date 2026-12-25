@@ -6,6 +6,8 @@ if (!gateway || gateway.length < 32) throw Error("Private ingress required");
 let active = 0;
 createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
+  if (req.method === "GET" && req.url === "/healthz")
+    return res.writeHead(204).end();
   res.setHeader("Content-Type", "application/json");
   if (
     req.headers["x-reader-gateway"] !== gateway ||

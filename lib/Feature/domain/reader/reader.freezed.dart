@@ -539,7 +539,7 @@ return $default(_that.page,_that.back,_that.dark,_that.informed,_that.marks,_tha
 
 
 class _Position implements Position {
-  const _Position({this.page = Mushaf.first, this.back = false, this.dark = true, this.informed = false,  Set<int> marks = const <int>{}, this.edition, this.voice}): _marks = marks;
+  const _Position({this.page = Mushaf.first, this.back = false, this.dark = false, this.informed = false,  Set<int> marks = const <int>{}, this.edition, this.voice}): _marks = marks;
   
 
 @override@JsonKey() final  int page;

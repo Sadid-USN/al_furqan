@@ -26,6 +26,32 @@ class Store implements ReaderStore {
 }
 
 void main() {
+  for (final (host, type, expected) in [
+    ('127.0.0.1', DioExceptionType.connectionError, Failure.localUsb),
+    ('10.0.0.139', DioExceptionType.connectionTimeout, Failure.localNetwork),
+    ('example.test', DioExceptionType.badCertificate, Failure.secureConnection),
+    ('example.test', DioExceptionType.connectionError, Failure.offline),
+  ]) {
+    test('reader connection failure for $host maps to $expected', () async {
+      final client = Dio(
+        BaseOptions(baseUrl: 'https://$host/reader/production/'),
+      );
+      final api = FoundationApi(client);
+      addTearDown(api.close);
+      var calls = 0;
+      client.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            calls++;
+            handler.reject(DioException(requestOptions: options, type: type));
+          },
+        ),
+      );
+      await expectLater(api.get('chapters'), throwsA(expected));
+      expect(calls, expected == Failure.secureConnection ? 1 : 3);
+      expect(expected.isConnectionError, isTrue);
+    });
+  }
   test('a final heading belongs to the page but its ayahs do not', () {
     final page = envelope(fixture(3));
     final words = page['words'] as List;

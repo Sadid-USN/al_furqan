@@ -13,13 +13,21 @@ enum Failure implements Exception {
   configuration,
   access,
   offline,
+  localUsb,
+  localNetwork,
+  secureConnection,
   invalid,
   unavailable,
   busy,
   server,
   storage,
   audio,
-  cancelled,
+  cancelled;
+
+  bool get isConnectionError => switch (this) {
+    offline || localUsb || localNetwork || secureConnection => true,
+    _ => false,
+  };
 }
 
 typedef Verse = ({int surah, int ayah});
@@ -97,12 +105,27 @@ abstract class Position with _$Position {
   const factory Position({
     @Default(Mushaf.first) int page,
     @Default(false) bool back,
-    @Default(true) bool dark,
+    @Default(false) bool dark,
     @Default(false) bool informed,
     @Default(<int>{}) Set<int> marks,
     Edition? edition,
     Voice? voice,
   }) = _Position;
+}
+
+enum PreparationStep {
+  downloadText,
+  checkText,
+  saveText,
+  downloadLayout,
+  checkLayout,
+  saveLayout,
+}
+
+typedef Preparation = ({PreparationStep step, int bytes, double? fraction});
+
+abstract interface class ReaderPreparation {
+  Stream<Preparation?> get preparation;
 }
 
 abstract interface class ReaderUpdates {
