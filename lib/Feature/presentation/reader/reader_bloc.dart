@@ -63,7 +63,8 @@ final class Browse extends ReaderEvent {
 }
 
 final class _Loaded extends ReaderEvent {
-  const _Loaded(this.n, this.leaf, this.error);
+  const _Loaded(this.n, this.mushaf, this.leaf, this.error);
+  final int mushaf;
   final int n;
   final Leaf? leaf;
   final Failure? error;
@@ -94,6 +95,7 @@ abstract class ReaderState with _$ReaderState {
     @Default({}) Map<int, Failure> errors,
     @Default([]) List<Chapter> chapters,
     @Default([]) List<Edition> editions,
+    @Default([]) List<Edition> downloaded,
     @Default([]) List<Voice> voices,
     @Default('') String query,
     Menu? menu,
@@ -109,6 +111,7 @@ abstract class ReaderState with _$ReaderState {
             s.number.toString() == query ||
             s.name.contains(query) ||
             s.english.toLowerCase().contains(query) ||
+            s.transliteration.toLowerCase().contains(query) ||
             s.meaning.toLowerCase().contains(query),
       )
       .toList();
@@ -175,8 +178,18 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
         query: '',
       ),
     );
+    var local = const <Edition>[];
     try {
       final kind = event.menu;
+      if (kind == Menu.translation || kind == Menu.tafsir) {
+        local = await repo.downloadedEditions(kind == Menu.tafsir);
+        if (emit.isDone || id != _menuVersion) return;
+        if (local.isNotEmpty) {
+          emit(
+            state.copyWith(browsing: false, downloaded: local, editions: local),
+          );
+        }
+      }
       final chapters = kind == Menu.chapters ? await repo.chapters() : null;
       final voices = kind == Menu.voice
           ? await repo.voices(
@@ -187,17 +200,30 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
           ? await repo.editions(kind == Menu.tafsir)
           : null;
       if (emit.isDone || id != _menuVersion) return;
+      if (editions != null) {
+        // Catalog lookup may have restored metadata for older downloads.
+        local = await repo.downloadedEditions(kind == Menu.tafsir);
+        if (emit.isDone || id != _menuVersion) return;
+      }
       emit(
         state.copyWith(
           browsing: false,
           chapters: chapters ?? state.chapters,
           voices: voices ?? state.voices,
-          editions: editions ?? state.editions,
+          downloaded: local,
+          editions: editions == null
+              ? state.editions
+              : [
+                  ...local,
+                  ...editions.where(
+                    (e) => !local.any((saved) => saved.id == e.id),
+                  ),
+                ],
         ),
       );
     } on Failure catch (e) {
       if (!emit.isDone && id == _menuVersion) {
-        emit(state.copyWith(browsing: false, menuError: e));
+        emit(state.copyWith(browsing: false, menuError: e, downloaded: local));
       }
     }
   }
@@ -213,11 +239,12 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
   }
 
   Future<void> _fetch(int n) async {
+    final mushaf = repo.selectedMushaf;
     try {
       final leaf = await repo.page(n);
-      if (!isClosed) add(_Loaded(n, leaf, null));
+      if (!isClosed) add(_Loaded(n, mushaf, leaf, null));
     } on Failure catch (e) {
-      if (!isClosed) add(_Loaded(n, null, e));
+      if (!isClosed) add(_Loaded(n, mushaf, null, e));
     }
   }
 
@@ -302,9 +329,13 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
         if (state.chapters.isEmpty) add(const Browse(Menu.chapters));
         emit(state.copyWith(errors: const {}, reverseError: null));
         reload = true;
-      case _Loaded(:final n, :final leaf, :final error):
+      case _Loaded(:final n, :final mushaf, :final leaf, :final error):
         _loading.remove(n);
         if ((n - p.page).abs() > 1) return;
+        if (mushaf != repo.selectedMushaf) {
+          if (_loading.add(n)) unawaited(_fetch(n));
+          return;
+        }
         if (error == Failure.cancelled) {
           _window();
           return;

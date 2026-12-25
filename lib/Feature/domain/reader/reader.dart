@@ -2,7 +2,9 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'reader.freezed.dart';
 
 abstract final class Mushaf {
-  static const id = 4;
+  static const id = 4, kfgqpc = 5;
+  static const defaultId = kfgqpc;
+  static const supported = [defaultId, id];
   static const first = 1, last = 604, surahs = 114, lines = 15;
   static bool valid(int n) => n >= first && n <= last;
 }
@@ -29,7 +31,11 @@ extension Reference on Verse {
 }
 
 typedef Word = ({Verse ref, String text, int line, int position, bool end});
+
+enum RevelationPlace { makkah, madinah }
+
 typedef Chapter = ({
+  RevelationPlace? place,
   int number,
   String name,
   String english,
@@ -41,7 +47,7 @@ typedef Chapter = ({
   int last,
 });
 typedef Edition = ({String id, String name, String language, bool tafsir});
-typedef Voice = ({int id, String name});
+typedef Voice = ({int id, String name, String? style});
 typedef Entry = ({Verse ref, String text, bool continues});
 typedef WordTime = ({int position, int start, int end});
 typedef Recording = ({
@@ -72,9 +78,11 @@ abstract class Leaf with _$Leaf {
   const factory Leaf(
     int number,
     List<Word> words, {
+    @Default(Mushaf.id) int mushaf,
     @Default([]) List<int> juz,
     @Default([]) List<int> hizb,
     @Default({}) Map<int, int> titles,
+    @Default({}) Set<int> centeredLines,
     @Default({}) Map<int, String> openings,
   }) = _Leaf;
   List<Verse> get refs =>
@@ -101,7 +109,14 @@ abstract interface class ReaderUpdates {
   Stream<void> get revisions;
 }
 
+typedef ListeningVerse = ({String arabic, String translation, String edition});
+
 abstract interface class ReaderRepository {
+  int get selectedMushaf;
+  Future<void> selectMushaf(int id, int page);
+  Future<int> cacheBytes({bool clear = false});
+  Future<List<Edition>> downloadedEditions(bool tafsir);
+  Future<ListeningVerse> listeningVerse(String locale);
   Future<Position> restore();
   Future<void> save(Position position);
   Future<Leaf> page(int number);

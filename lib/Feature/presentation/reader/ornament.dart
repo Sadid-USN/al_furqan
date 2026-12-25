@@ -4,11 +4,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../common/assets.dart';
 import '../../../core/reader/design.dart';
+import '../../../core/localization.dart';
 
 class SurahBanner extends StatelessWidget {
-  const SurahBanner({super.key, required this.name, required this.size});
+  const SurahBanner({
+    super.key,
+    required this.number,
+    required this.name,
+    required this.size,
+  });
+  final int number;
   final String name;
   final double size;
+
+  // In Quran Foundation sura_names v1 the decimal chapter digits form
+  // the hex suffix of the glyph (10 → U+E010). U+E000 means “surah”.
+  String get _heading {
+    final code = number.toString().padLeft(3, '0');
+    return String.fromCharCodes([int.parse('e$code', radix: 16), 0xe000]);
+  }
 
   @override
   Widget build(BuildContext context) => CustomPaint(
@@ -18,18 +32,17 @@ class SurahBanner extends StatelessWidget {
         widthFactor: .56,
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Transform.translate(
-            offset: Offset(0, -size * R.titleLift),
-            child: Text(
-              '${context.t('surahLabel')} $name',
-              textDirection: TextDirection.rtl,
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(
-                fontFamily: ReaderAssets.font,
-                fontSize: size,
-                height: 1,
-                color: context.paper.ink,
-              ),
+          child: Text(
+            _heading,
+            semanticsLabel:
+                '${LocaleKeys.surahLabel.tr(context: context)} $name',
+            textDirection: TextDirection.ltr,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              fontFamily: ReaderAssets.surahNames,
+              fontSize: size * R.bannerText,
+              height: 1,
+              color: context.paper.ink,
             ),
           ),
         ),

@@ -1,0 +1,9 @@
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/design/app_icon/al_furqan.png
+  remove_alpha_ios: true
+  adaptive_icon_background: assets/design/app_icon/background.png
+  adaptive_icon_foreground: assets/design/app_icon/book.png
+  adaptive_icon_monochrome: assets/design/app_icon/monochrome.png
+  adaptive_icon_foreground_inset: 22

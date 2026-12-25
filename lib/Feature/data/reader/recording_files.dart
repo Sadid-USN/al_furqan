@@ -49,7 +49,7 @@ abstract final class RecordingFiles {
             final recording = decodeRecording(
               row,
               reference(row['verse_key']),
-              (id: voice, name: ''),
+              (id: voice, name: '', style: null),
             );
             if ((await RecordingFiles.file(recording)).path == file.path) {
               continue;

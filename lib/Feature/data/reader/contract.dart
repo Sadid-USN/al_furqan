@@ -32,11 +32,12 @@ T checked<T>(T Function() read) {
   }
 }
 
-Leaf decodePage(Json data, int number) => checked(() {
+Leaf decodePage(Json data, int number, {int mushaf = Mushaf.id}) => checked(() {
   final items = data['words'] as List;
   if (!Mushaf.valid(number) ||
       data['page'] != number ||
-      data['mushaf'] != Mushaf.id ||
+      !Mushaf.supported.contains(mushaf) ||
+      data['mushaf'] != mushaf ||
       items.isEmpty ||
       data['total_words'] != items.length) {
     throw Failure.invalid;
@@ -79,10 +80,15 @@ Leaf decodePage(Json data, int number) => checked(() {
   }
   final titles = <int, int>{};
   final openings = <int, String>{};
+  final centeredLines = <int>{};
   for (final row in (data['lines'] as List).cast<Json>()) {
     final line = row['line_number'] as int;
+    if (row['line_type'] == 'center') {
+      if (words.any((word) => word.line == line)) centeredLines.add(line);
+      continue;
+    }
     if (line < 1 ||
-        line > words.last.line ||
+        line > Mushaf.lines ||
         words.any((w) => w.line == line) ||
         titles.containsKey(line) ||
         openings.containsKey(line)) {
@@ -90,13 +96,25 @@ Leaf decodePage(Json data, int number) => checked(() {
     }
     if (row['line_type'] == 'surah_name') {
       final n = row['surah_number'] as int;
-      if (!words.any(
-        (w) => w.ref.surah == n && w.ref.ayah == 1 && w.line > line,
-      )) {
+      // A heading can occupy the final line before the first ayah on the next page.
+      final trailing =
+          number < Mushaf.last &&
+          line == Mushaf.lines &&
+          words.last.line == line - 1 &&
+          words.last.end &&
+          n == words.last.ref.surah + 1 &&
+          n <= Mushaf.surahs;
+      final first = words.where((w) => w.line > line).firstOrNull;
+      if (titles.containsValue(n) ||
+          (!trailing &&
+              (first == null ||
+                  first.ref.surah != n ||
+                  first.ref.ayah != 1 ||
+                  first.position != 1))) {
         throw Failure.invalid;
       }
       titles[line] = n;
-    } else if (row['line_type'] == 'bismillah') {
+    } else if (row['line_type'] == 'bismillah' && line < words.last.line) {
       openings[line] = requiredText(row['text']);
     } else {
       throw Failure.invalid;
@@ -111,9 +129,11 @@ Leaf decodePage(Json data, int number) => checked(() {
   return Leaf(
     number,
     words,
+    mushaf: mushaf,
     juz: divisions('juz', 30),
     hizb: divisions('hizb', 60),
     titles: titles,
+    centeredLines: centeredLines,
     openings: openings,
   );
 });
@@ -136,6 +156,11 @@ List<Chapter> decodeChapters(Json data) => checked(() {
     }
     return (
       number: i + 1,
+      place: switch (s['revelation_place']) {
+        'makkah' => RevelationPlace.makkah,
+        'madinah' => RevelationPlace.madinah,
+        _ => null,
+      },
       name: requiredText(s['name_arabic']),
       english: requiredText(s['name_simple']),
       transliteration: requiredText(s['name_complex'] ?? s['name_simple']),
@@ -184,7 +209,14 @@ List<Voice> decodeVoices(Json data) => checked(
   () => (data['recitations'] as List)
       .cast<Json>()
       .map(
-        (r) => (id: identifier(r['id']), name: requiredText(r['reciter_name'])),
+        (r) => (
+          id: identifier(r['id']),
+          name: requiredText(r['reciter_name']),
+          style: switch (r['style']) {
+            String value when value.trim().isNotEmpty => value.trim(),
+            _ => null,
+          },
+        ),
       )
       .toList(),
 );
@@ -196,7 +228,12 @@ Map<Verse, String> decodeNotes(Json data, Chapter chapter, Edition edition) =>
         throw Failure.unavailable;
       }
       final result = <Verse, String>{};
-      for (final row in (data['rows'] as List).cast<Json>()) {
+      final rows = (data['rows'] as List).cast<Json>();
+      final byId = {
+        for (final row in rows)
+          if (row['id'] != null) row['id']: row,
+      };
+      for (final row in rows) {
         final ref = reference(row['verse_key']);
         if (ref.surah != chapter.number ||
             ref.ayah > chapter.count ||
@@ -204,7 +241,19 @@ Map<Verse, String> decodeNotes(Json data, Chapter chapter, Edition edition) =>
             row['resource_id'] != null && row['resource_id'] != data['id']) {
           throw Failure.invalid;
         }
-        final text = requiredText(row['text']);
+        var source = row;
+        if (edition.tafsir && (row['text'] == null || row['text'] == '')) {
+          final parent = byId[identifier(row['group_tafsir_id'])];
+          if (parent == null ||
+              parent['resource_id'] != row['resource_id'] ||
+              parent['verse_key'] != row['group_verse_key_from'] ||
+              parent['group_verse_key_from'] != row['group_verse_key_from'] ||
+              parent['group_verse_key_to'] != row['group_verse_key_to']) {
+            throw Failure.invalid;
+          }
+          source = parent;
+        }
+        final text = requiredText(source['text']);
         if (edition.tafsir && row['group_verse_key_from'] != null) {
           final start = reference(row['group_verse_key_from']),
               end = reference(row['group_verse_key_to']);

@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Leaf {
 
- int get number; List<Word> get words; List<int> get juz; List<int> get hizb; Map<int, int> get titles; Map<int, String> get openings;
+ int get number; List<Word> get words; int get mushaf; List<int> get juz; List<int> get hizb; Map<int, int> get titles; Set<int> get centeredLines; Map<int, String> get openings;
 /// Create a copy of Leaf
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $LeafCopyWith<Leaf> get copyWith => _$LeafCopyWithImpl<Leaf>(this as Leaf, _$ide
 @override
 bool operator ==(Object other) {
   final _this = this as Leaf;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Leaf&&(identical(other.number, _this.number) || other.number == _this.number)&&const DeepCollectionEquality().equals(other.words, _this.words)&&const DeepCollectionEquality().equals(other.juz, _this.juz)&&const DeepCollectionEquality().equals(other.hizb, _this.hizb)&&const DeepCollectionEquality().equals(other.titles, _this.titles)&&const DeepCollectionEquality().equals(other.openings, _this.openings));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Leaf&&(identical(other.number, _this.number) || other.number == _this.number)&&const DeepCollectionEquality().equals(other.words, _this.words)&&(identical(other.mushaf, _this.mushaf) || other.mushaf == _this.mushaf)&&const DeepCollectionEquality().equals(other.juz, _this.juz)&&const DeepCollectionEquality().equals(other.hizb, _this.hizb)&&const DeepCollectionEquality().equals(other.titles, _this.titles)&&const DeepCollectionEquality().equals(other.centeredLines, _this.centeredLines)&&const DeepCollectionEquality().equals(other.openings, _this.openings));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Leaf;
-  return Object.hash(runtimeType,_this.number,const DeepCollectionEquality().hash(_this.words),const DeepCollectionEquality().hash(_this.juz),const DeepCollectionEquality().hash(_this.hizb),const DeepCollectionEquality().hash(_this.titles),const DeepCollectionEquality().hash(_this.openings));
+  return Object.hash(runtimeType,_this.number,const DeepCollectionEquality().hash(_this.words),_this.mushaf,const DeepCollectionEquality().hash(_this.juz),const DeepCollectionEquality().hash(_this.hizb),const DeepCollectionEquality().hash(_this.titles),const DeepCollectionEquality().hash(_this.centeredLines),const DeepCollectionEquality().hash(_this.openings));
 }
 
 @override
 String toString() {
   final _this = this as Leaf;
-  return 'Leaf(number: ${_this.number}, words: ${_this.words}, juz: ${_this.juz}, hizb: ${_this.hizb}, titles: ${_this.titles}, openings: ${_this.openings})';
+  return 'Leaf(number: ${_this.number}, words: ${_this.words}, mushaf: ${_this.mushaf}, juz: ${_this.juz}, hizb: ${_this.hizb}, titles: ${_this.titles}, centeredLines: ${_this.centeredLines}, openings: ${_this.openings})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $LeafCopyWith<$Res>  {
   factory $LeafCopyWith(Leaf value, $Res Function(Leaf) _then) = _$LeafCopyWithImpl;
 @useResult
 $Res call({
- int number, List<Word> words, List<int> juz, List<int> hizb, Map<int, int> titles, Map<int, String> openings
+ int number, List<Word> words, int mushaf, List<int> juz, List<int> hizb, Map<int, int> titles, Set<int> centeredLines, Map<int, String> openings
 });
 
 
@@ -68,14 +68,16 @@ class _$LeafCopyWithImpl<$Res>
 
 /// Create a copy of Leaf
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? number = null,Object? words = null,Object? juz = null,Object? hizb = null,Object? titles = null,Object? openings = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? number = null,Object? words = null,Object? mushaf = null,Object? juz = null,Object? hizb = null,Object? titles = null,Object? centeredLines = null,Object? openings = null,}) {
   return _then(Leaf(
 null == number ? _self.number : number // ignore: cast_nullable_to_non_nullable
 as int,null == words ? _self.words : words // ignore: cast_nullable_to_non_nullable
-as List<Word>,juz: null == juz ? _self.juz : juz // ignore: cast_nullable_to_non_nullable
+as List<Word>,mushaf: null == mushaf ? _self.mushaf : mushaf // ignore: cast_nullable_to_non_nullable
+as int,juz: null == juz ? _self.juz : juz // ignore: cast_nullable_to_non_nullable
 as List<int>,hizb: null == hizb ? _self.hizb : hizb // ignore: cast_nullable_to_non_nullable
 as List<int>,titles: null == titles ? _self.titles : titles // ignore: cast_nullable_to_non_nullable
-as Map<int, int>,openings: null == openings ? _self.openings : openings // ignore: cast_nullable_to_non_nullable
+as Map<int, int>,centeredLines: null == centeredLines ? _self.centeredLines : centeredLines // ignore: cast_nullable_to_non_nullable
+as Set<int>,openings: null == openings ? _self.openings : openings // ignore: cast_nullable_to_non_nullable
 as Map<int, String>,
   ));
 }
@@ -161,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int number,  List<Word> words,  List<int> juz,  List<int> hizb,  Map<int, int> titles,  Map<int, String> openings)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int number,  List<Word> words,  int mushaf,  List<int> juz,  List<int> hizb,  Map<int, int> titles,  Set<int> centeredLines,  Map<int, String> openings)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Leaf() when $default != null:
-return $default(_that.number,_that.words,_that.juz,_that.hizb,_that.titles,_that.openings);case _:
+return $default(_that.number,_that.words,_that.mushaf,_that.juz,_that.hizb,_that.titles,_that.centeredLines,_that.openings);case _:
   return orElse();
 
 }
@@ -182,10 +184,10 @@ return $default(_that.number,_that.words,_that.juz,_that.hizb,_that.titles,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int number,  List<Word> words,  List<int> juz,  List<int> hizb,  Map<int, int> titles,  Map<int, String> openings)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int number,  List<Word> words,  int mushaf,  List<int> juz,  List<int> hizb,  Map<int, int> titles,  Set<int> centeredLines,  Map<int, String> openings)  $default,) {final _that = this;
 switch (_that) {
 case _Leaf():
-return $default(_that.number,_that.words,_that.juz,_that.hizb,_that.titles,_that.openings);case _:
+return $default(_that.number,_that.words,_that.mushaf,_that.juz,_that.hizb,_that.titles,_that.centeredLines,_that.openings);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +204,10 @@ return $default(_that.number,_that.words,_that.juz,_that.hizb,_that.titles,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int number,  List<Word> words,  List<int> juz,  List<int> hizb,  Map<int, int> titles,  Map<int, String> openings)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int number,  List<Word> words,  int mushaf,  List<int> juz,  List<int> hizb,  Map<int, int> titles,  Set<int> centeredLines,  Map<int, String> openings)?  $default,) {final _that = this;
 switch (_that) {
 case _Leaf() when $default != null:
-return $default(_that.number,_that.words,_that.juz,_that.hizb,_that.titles,_that.openings);case _:
+return $default(_that.number,_that.words,_that.mushaf,_that.juz,_that.hizb,_that.titles,_that.centeredLines,_that.openings);case _:
   return null;
 
 }
@@ -217,7 +219,7 @@ return $default(_that.number,_that.words,_that.juz,_that.hizb,_that.titles,_that
 
 
 class _Leaf extends Leaf {
-  const _Leaf(this.number,  List<Word> words, { List<int> juz = const [],  List<int> hizb = const [],  Map<int, int> titles = const {},  Map<int, String> openings = const {}}): _words = words,_juz = juz,_hizb = hizb,_titles = titles,_openings = openings,super._();
+  const _Leaf(this.number,  List<Word> words, {this.mushaf = Mushaf.id,  List<int> juz = const [],  List<int> hizb = const [],  Map<int, int> titles = const {},  Set<int> centeredLines = const {},  Map<int, String> openings = const {}}): _words = words,_juz = juz,_hizb = hizb,_titles = titles,_centeredLines = centeredLines,_openings = openings,super._();
   
 
 @override final  int number;
@@ -228,6 +230,7 @@ class _Leaf extends Leaf {
   return EqualUnmodifiableListView(_words);
 }
 
+@override@JsonKey() final  int mushaf;
  final  List<int> _juz;
 @override@JsonKey() List<int> get juz {
   if (_juz is EqualUnmodifiableListView) return _juz;
@@ -249,6 +252,13 @@ class _Leaf extends Leaf {
   return EqualUnmodifiableMapView(_titles);
 }
 
+ final  Set<int> _centeredLines;
+@override@JsonKey() Set<int> get centeredLines {
+  if (_centeredLines is EqualUnmodifiableSetView) return _centeredLines;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableSetView(_centeredLines);
+}
+
  final  Map<int, String> _openings;
 @override@JsonKey() Map<int, String> get openings {
   if (_openings is EqualUnmodifiableMapView) return _openings;
@@ -267,18 +277,18 @@ _$LeafCopyWith<_Leaf> get copyWith => __$LeafCopyWithImpl<_Leaf>(this, _$identit
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Leaf&&(identical(other.number, number) || other.number == number)&&const DeepCollectionEquality().equals(other.words, _words)&&const DeepCollectionEquality().equals(other.juz, _juz)&&const DeepCollectionEquality().equals(other.hizb, _hizb)&&const DeepCollectionEquality().equals(other.titles, _titles)&&const DeepCollectionEquality().equals(other.openings, _openings));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Leaf&&(identical(other.number, number) || other.number == number)&&const DeepCollectionEquality().equals(other.words, _words)&&(identical(other.mushaf, mushaf) || other.mushaf == mushaf)&&const DeepCollectionEquality().equals(other.juz, _juz)&&const DeepCollectionEquality().equals(other.hizb, _hizb)&&const DeepCollectionEquality().equals(other.titles, _titles)&&const DeepCollectionEquality().equals(other.centeredLines, _centeredLines)&&const DeepCollectionEquality().equals(other.openings, _openings));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,number,const DeepCollectionEquality().hash(_words),const DeepCollectionEquality().hash(_juz),const DeepCollectionEquality().hash(_hizb),const DeepCollectionEquality().hash(_titles),const DeepCollectionEquality().hash(_openings));
+    return Object.hash(runtimeType,number,const DeepCollectionEquality().hash(_words),mushaf,const DeepCollectionEquality().hash(_juz),const DeepCollectionEquality().hash(_hizb),const DeepCollectionEquality().hash(_titles),const DeepCollectionEquality().hash(_centeredLines),const DeepCollectionEquality().hash(_openings));
 }
 
 @override
 String toString() {
-    return 'Leaf(number: $number, words: $words, juz: $juz, hizb: $hizb, titles: $titles, openings: $openings)';
+    return 'Leaf(number: $number, words: $words, mushaf: $mushaf, juz: $juz, hizb: $hizb, titles: $titles, centeredLines: $centeredLines, openings: $openings)';
 }
 
 
@@ -289,7 +299,7 @@ abstract mixin class _$LeafCopyWith<$Res> implements $LeafCopyWith<$Res> {
   factory _$LeafCopyWith(_Leaf value, $Res Function(_Leaf) _then) = __$LeafCopyWithImpl;
 @override @useResult
 $Res call({
- int number, List<Word> words, List<int> juz, List<int> hizb, Map<int, int> titles, Map<int, String> openings
+ int number, List<Word> words, int mushaf, List<int> juz, List<int> hizb, Map<int, int> titles, Set<int> centeredLines, Map<int, String> openings
 });
 
 
@@ -306,14 +316,16 @@ class __$LeafCopyWithImpl<$Res>
 
 /// Create a copy of Leaf
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? number = null,Object? words = null,Object? juz = null,Object? hizb = null,Object? titles = null,Object? openings = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? number = null,Object? words = null,Object? mushaf = null,Object? juz = null,Object? hizb = null,Object? titles = null,Object? centeredLines = null,Object? openings = null,}) {
   return _then(_Leaf(
 null == number ? _self.number : number // ignore: cast_nullable_to_non_nullable
 as int,null == words ? _self._words : words // ignore: cast_nullable_to_non_nullable
-as List<Word>,juz: null == juz ? _self._juz : juz // ignore: cast_nullable_to_non_nullable
+as List<Word>,mushaf: null == mushaf ? _self.mushaf : mushaf // ignore: cast_nullable_to_non_nullable
+as int,juz: null == juz ? _self._juz : juz // ignore: cast_nullable_to_non_nullable
 as List<int>,hizb: null == hizb ? _self._hizb : hizb // ignore: cast_nullable_to_non_nullable
 as List<int>,titles: null == titles ? _self._titles : titles // ignore: cast_nullable_to_non_nullable
-as Map<int, int>,openings: null == openings ? _self._openings : openings // ignore: cast_nullable_to_non_nullable
+as Map<int, int>,centeredLines: null == centeredLines ? _self._centeredLines : centeredLines // ignore: cast_nullable_to_non_nullable
+as Set<int>,openings: null == openings ? _self._openings : openings // ignore: cast_nullable_to_non_nullable
 as Map<int, String>,
   ));
 }

@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AudioState {
 
- List<Verse> get queue; int get index; bool get repeat; double get speed; Playback get status; bool get saving; int? get word; Recording? get saved; Recording? get recording; Failure? get error;
+ List<Verse> get queue; int get index; int? get page; Verse? get continuationAfter; bool get repeat; double get speed; Playback get status; bool get saving; int? get word; Recording? get saved; Recording? get recording; Failure? get error;
 /// Create a copy of AudioState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $AudioStateCopyWith<AudioState> get copyWith => _$AudioStateCopyWithImpl<AudioSt
 @override
 bool operator ==(Object other) {
   final _this = this as AudioState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AudioState&&const DeepCollectionEquality().equals(other.queue, _this.queue)&&(identical(other.index, _this.index) || other.index == _this.index)&&(identical(other.repeat, _this.repeat) || other.repeat == _this.repeat)&&(identical(other.speed, _this.speed) || other.speed == _this.speed)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.saving, _this.saving) || other.saving == _this.saving)&&(identical(other.word, _this.word) || other.word == _this.word)&&(identical(other.saved, _this.saved) || other.saved == _this.saved)&&(identical(other.recording, _this.recording) || other.recording == _this.recording)&&(identical(other.error, _this.error) || other.error == _this.error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AudioState&&const DeepCollectionEquality().equals(other.queue, _this.queue)&&(identical(other.index, _this.index) || other.index == _this.index)&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.continuationAfter, _this.continuationAfter) || other.continuationAfter == _this.continuationAfter)&&(identical(other.repeat, _this.repeat) || other.repeat == _this.repeat)&&(identical(other.speed, _this.speed) || other.speed == _this.speed)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.saving, _this.saving) || other.saving == _this.saving)&&(identical(other.word, _this.word) || other.word == _this.word)&&(identical(other.saved, _this.saved) || other.saved == _this.saved)&&(identical(other.recording, _this.recording) || other.recording == _this.recording)&&(identical(other.error, _this.error) || other.error == _this.error));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AudioState;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.queue),_this.index,_this.repeat,_this.speed,_this.status,_this.saving,_this.word,_this.saved,_this.recording,_this.error);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.queue),_this.index,_this.page,_this.continuationAfter,_this.repeat,_this.speed,_this.status,_this.saving,_this.word,_this.saved,_this.recording,_this.error);
 }
 
 @override
 String toString() {
   final _this = this as AudioState;
-  return 'AudioState(queue: ${_this.queue}, index: ${_this.index}, repeat: ${_this.repeat}, speed: ${_this.speed}, status: ${_this.status}, saving: ${_this.saving}, word: ${_this.word}, saved: ${_this.saved}, recording: ${_this.recording}, error: ${_this.error})';
+  return 'AudioState(queue: ${_this.queue}, index: ${_this.index}, page: ${_this.page}, continuationAfter: ${_this.continuationAfter}, repeat: ${_this.repeat}, speed: ${_this.speed}, status: ${_this.status}, saving: ${_this.saving}, word: ${_this.word}, saved: ${_this.saved}, recording: ${_this.recording}, error: ${_this.error})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $AudioStateCopyWith<$Res>  {
   factory $AudioStateCopyWith(AudioState value, $Res Function(AudioState) _then) = _$AudioStateCopyWithImpl;
 @useResult
 $Res call({
- List<Verse> queue, int index, bool repeat, double speed, Playback status, bool saving, int? word, Recording? saved, Recording? recording, Failure? error
+ List<Verse> queue, int index, int? page, Verse? continuationAfter, bool repeat, double speed, Playback status, bool saving, int? word, Recording? saved, Recording? recording, Failure? error
 });
 
 
@@ -68,11 +68,13 @@ class _$AudioStateCopyWithImpl<$Res>
 
 /// Create a copy of AudioState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? queue = null,Object? index = null,Object? repeat = null,Object? speed = null,Object? status = null,Object? saving = null,Object? word = freezed,Object? saved = freezed,Object? recording = freezed,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? queue = null,Object? index = null,Object? page = freezed,Object? continuationAfter = freezed,Object? repeat = null,Object? speed = null,Object? status = null,Object? saving = null,Object? word = freezed,Object? saved = freezed,Object? recording = freezed,Object? error = freezed,}) {
   return _then(AudioState(
 queue: null == queue ? _self.queue : queue // ignore: cast_nullable_to_non_nullable
 as List<Verse>,index: null == index ? _self.index : index // ignore: cast_nullable_to_non_nullable
-as int,repeat: null == repeat ? _self.repeat : repeat // ignore: cast_nullable_to_non_nullable
+as int,page: freezed == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
+as int?,continuationAfter: freezed == continuationAfter ? _self.continuationAfter : continuationAfter // ignore: cast_nullable_to_non_nullable
+as Verse?,repeat: null == repeat ? _self.repeat : repeat // ignore: cast_nullable_to_non_nullable
 as bool,speed: null == speed ? _self.speed : speed // ignore: cast_nullable_to_non_nullable
 as double,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as Playback,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
@@ -165,10 +167,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<Verse> queue,  int index,  bool repeat,  double speed,  Playback status,  bool saving,  int? word,  Recording? saved,  Recording? recording,  Failure? error)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<Verse> queue,  int index,  int? page,  Verse? continuationAfter,  bool repeat,  double speed,  Playback status,  bool saving,  int? word,  Recording? saved,  Recording? recording,  Failure? error)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AudioState() when $default != null:
-return $default(_that.queue,_that.index,_that.repeat,_that.speed,_that.status,_that.saving,_that.word,_that.saved,_that.recording,_that.error);case _:
+return $default(_that.queue,_that.index,_that.page,_that.continuationAfter,_that.repeat,_that.speed,_that.status,_that.saving,_that.word,_that.saved,_that.recording,_that.error);case _:
   return orElse();
 
 }
@@ -186,10 +188,10 @@ return $default(_that.queue,_that.index,_that.repeat,_that.speed,_that.status,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<Verse> queue,  int index,  bool repeat,  double speed,  Playback status,  bool saving,  int? word,  Recording? saved,  Recording? recording,  Failure? error)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<Verse> queue,  int index,  int? page,  Verse? continuationAfter,  bool repeat,  double speed,  Playback status,  bool saving,  int? word,  Recording? saved,  Recording? recording,  Failure? error)  $default,) {final _that = this;
 switch (_that) {
 case _AudioState():
-return $default(_that.queue,_that.index,_that.repeat,_that.speed,_that.status,_that.saving,_that.word,_that.saved,_that.recording,_that.error);case _:
+return $default(_that.queue,_that.index,_that.page,_that.continuationAfter,_that.repeat,_that.speed,_that.status,_that.saving,_that.word,_that.saved,_that.recording,_that.error);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -206,10 +208,10 @@ return $default(_that.queue,_that.index,_that.repeat,_that.speed,_that.status,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<Verse> queue,  int index,  bool repeat,  double speed,  Playback status,  bool saving,  int? word,  Recording? saved,  Recording? recording,  Failure? error)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<Verse> queue,  int index,  int? page,  Verse? continuationAfter,  bool repeat,  double speed,  Playback status,  bool saving,  int? word,  Recording? saved,  Recording? recording,  Failure? error)?  $default,) {final _that = this;
 switch (_that) {
 case _AudioState() when $default != null:
-return $default(_that.queue,_that.index,_that.repeat,_that.speed,_that.status,_that.saving,_that.word,_that.saved,_that.recording,_that.error);case _:
+return $default(_that.queue,_that.index,_that.page,_that.continuationAfter,_that.repeat,_that.speed,_that.status,_that.saving,_that.word,_that.saved,_that.recording,_that.error);case _:
   return null;
 
 }
@@ -221,7 +223,7 @@ return $default(_that.queue,_that.index,_that.repeat,_that.speed,_that.status,_t
 
 
 class _AudioState extends AudioState {
-  const _AudioState({ List<Verse> queue = const [], this.index = 0, this.repeat = false, this.speed = 1.0, this.status = Playback.idle, this.saving = false, this.word, this.saved, this.recording, this.error}): _queue = queue,super._();
+  const _AudioState({ List<Verse> queue = const [], this.index = 0, this.page, this.continuationAfter, this.repeat = false, this.speed = 1.0, this.status = Playback.idle, this.saving = false, this.word, this.saved, this.recording, this.error}): _queue = queue,super._();
   
 
  final  List<Verse> _queue;
@@ -232,6 +234,8 @@ class _AudioState extends AudioState {
 }
 
 @override@JsonKey() final  int index;
+@override final  int? page;
+@override final  Verse? continuationAfter;
 @override@JsonKey() final  bool repeat;
 @override@JsonKey() final  double speed;
 @override@JsonKey() final  Playback status;
@@ -251,18 +255,18 @@ _$AudioStateCopyWith<_AudioState> get copyWith => __$AudioStateCopyWithImpl<_Aud
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AudioState&&const DeepCollectionEquality().equals(other.queue, _queue)&&(identical(other.index, index) || other.index == index)&&(identical(other.repeat, repeat) || other.repeat == repeat)&&(identical(other.speed, speed) || other.speed == speed)&&(identical(other.status, status) || other.status == status)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.word, word) || other.word == word)&&(identical(other.saved, saved) || other.saved == saved)&&(identical(other.recording, recording) || other.recording == recording)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AudioState&&const DeepCollectionEquality().equals(other.queue, _queue)&&(identical(other.index, index) || other.index == index)&&(identical(other.page, page) || other.page == page)&&(identical(other.continuationAfter, continuationAfter) || other.continuationAfter == continuationAfter)&&(identical(other.repeat, repeat) || other.repeat == repeat)&&(identical(other.speed, speed) || other.speed == speed)&&(identical(other.status, status) || other.status == status)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.word, word) || other.word == word)&&(identical(other.saved, saved) || other.saved == saved)&&(identical(other.recording, recording) || other.recording == recording)&&(identical(other.error, error) || other.error == error));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_queue),index,repeat,speed,status,saving,word,saved,recording,error);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_queue),index,page,continuationAfter,repeat,speed,status,saving,word,saved,recording,error);
 }
 
 @override
 String toString() {
-    return 'AudioState(queue: $queue, index: $index, repeat: $repeat, speed: $speed, status: $status, saving: $saving, word: $word, saved: $saved, recording: $recording, error: $error)';
+    return 'AudioState(queue: $queue, index: $index, page: $page, continuationAfter: $continuationAfter, repeat: $repeat, speed: $speed, status: $status, saving: $saving, word: $word, saved: $saved, recording: $recording, error: $error)';
 }
 
 
@@ -273,7 +277,7 @@ abstract mixin class _$AudioStateCopyWith<$Res> implements $AudioStateCopyWith<$
   factory _$AudioStateCopyWith(_AudioState value, $Res Function(_AudioState) _then) = __$AudioStateCopyWithImpl;
 @override @useResult
 $Res call({
- List<Verse> queue, int index, bool repeat, double speed, Playback status, bool saving, int? word, Recording? saved, Recording? recording, Failure? error
+ List<Verse> queue, int index, int? page, Verse? continuationAfter, bool repeat, double speed, Playback status, bool saving, int? word, Recording? saved, Recording? recording, Failure? error
 });
 
 
@@ -290,11 +294,13 @@ class __$AudioStateCopyWithImpl<$Res>
 
 /// Create a copy of AudioState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? queue = null,Object? index = null,Object? repeat = null,Object? speed = null,Object? status = null,Object? saving = null,Object? word = freezed,Object? saved = freezed,Object? recording = freezed,Object? error = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? queue = null,Object? index = null,Object? page = freezed,Object? continuationAfter = freezed,Object? repeat = null,Object? speed = null,Object? status = null,Object? saving = null,Object? word = freezed,Object? saved = freezed,Object? recording = freezed,Object? error = freezed,}) {
   return _then(_AudioState(
 queue: null == queue ? _self._queue : queue // ignore: cast_nullable_to_non_nullable
 as List<Verse>,index: null == index ? _self.index : index // ignore: cast_nullable_to_non_nullable
-as int,repeat: null == repeat ? _self.repeat : repeat // ignore: cast_nullable_to_non_nullable
+as int,page: freezed == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
+as int?,continuationAfter: freezed == continuationAfter ? _self.continuationAfter : continuationAfter // ignore: cast_nullable_to_non_nullable
+as Verse?,repeat: null == repeat ? _self.repeat : repeat // ignore: cast_nullable_to_non_nullable
 as bool,speed: null == speed ? _self.speed : speed // ignore: cast_nullable_to_non_nullable
 as double,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as Playback,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
