@@ -1,0 +1,15 @@
+{
+  "name": "server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env main.ts",
+    "verify:production": "node --env-file=.env verify.ts",
+    "test": "tsc && node --test *.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
+  }
+}

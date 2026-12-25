@@ -1,0 +1,15 @@
+# Include inside an existing TLS server on the VPS. This location is private.
+# Allow only the deployment's approved VPN addresses in reader-access.conf.
+# Put proxy_set_header X-Reader-Gateway "<server-only value>" in reader-key.conf.
+location ^~ /reader/ {
+    include /etc/al-furqan/reader-access.conf;
+    deny all;
+    include /etc/al-furqan/reader-key.conf;
+    proxy_pass_request_headers off;
+    proxy_set_header X-Sync-Checkpoint $http_x_sync_checkpoint;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_buffering off;
+    proxy_read_timeout 90s;
+    proxy_pass http://127.0.0.1:8080;
+}

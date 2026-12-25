@@ -1,0 +1,1 @@
+{"compilerOptions":{"strict":true,"module":"nodenext","target":"es2023","allowImportingTsExtensions":true,"noEmit":true,"types":["node"],"erasableSyntaxOnly":true}}

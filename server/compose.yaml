@@ -1,0 +1,9 @@
+services:
+  reader:
+    build: .
+    env_file: /etc/al-furqan/reader.env
+    ports: ["127.0.0.1:8080:8080"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped

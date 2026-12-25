@@ -1,16 +1,20 @@
-# al_furqan
+# Al-Furqan
 
-A new Flutter project.
+Flutter-приложение для чтения. Текущий этап ограничен QuranReaderPage. Карты и снимки приведены в [описании дизайна](assets/design/README.md).
 
-## Getting Started
+Клиент получает данные через закрытый HTTPS-сервис из [server](server/). Для запуска без доступа к Quran Foundation есть отдельный отладочный сценарий с нейтральными строками и SQLite в памяти.
 
-This project is a starting point for a Flutter application.
+```sh
+flutter pub get
+flutter analyze
+flutter test
+flutter run -t test/reader_preview.dart
+```
 
-A few resources to get you started if this is your first Flutter project:
+Обычная сборка без адреса сервера показывает состояние «Сервер Quran Foundation ещё не настроен». После подготовки сервера укажите его адрес с завершающим слешем. Пример использует зарезервированное доменное имя.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+```sh
+flutter run --dart-define=READER_URL=https://reader.example.org/reader/prelive/
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+[Сервер, API и ограничения](docs/quran_foundation_contract.md) · [Проверки](docs/reader_review.md) · [Лицензия Amiri Quran](assets/fonts/OFL.txt)

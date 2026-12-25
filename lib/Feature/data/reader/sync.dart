@@ -1,0 +1,381 @@
+import 'dart:convert';
+import 'dart:isolate';
+
+import 'package:sqflite/sqflite.dart';
+
+import '../../../core/reader/foundation.dart';
+import '../../domain/reader/reader.dart';
+import 'storage.dart';
+import 'recording_files.dart';
+import 'contract.dart';
+
+typedef Resource = ({String group, int id});
+const core = (group: 'quran_core', id: 1);
+const layout = (group: 'mushafs', id: Mushaf.id);
+
+Json parseDelta(String raw, Resource r) => checked(() {
+  final delta = envelope(jsonDecode(raw));
+  if (delta['group'] != r.group || delta['id'] != r.id) throw Failure.invalid;
+  requiredText(delta['checkpoint']);
+  for (final c in (delta['changes'] as List).cast<Json>()) {
+    switch (c['op']) {
+      case 'replace':
+        if ((c['rows'] as List).isEmpty) throw Failure.invalid;
+      case 'put':
+        if (c['data']['id'].toString() != requiredText(c['key'])) {
+          throw Failure.invalid;
+        }
+        c['rows'] = [c['data']];
+      case 'delete':
+        requiredText(c['kind']);
+        requiredText(c['key']);
+        continue;
+      case 'remove':
+        continue;
+      default:
+        throw Failure.invalid;
+    }
+    c['rows'] = (c['rows'] as List).cast<Json>().map((row) {
+      final kind = requiredText(
+        row['record_type'] ??
+            c['kind'] ??
+            switch (r.group) {
+              'translations' => 'translation',
+              'tafsirs' => 'tafsir',
+              _ => null,
+            },
+      );
+      if (c['kind'] != null && kind != c['kind'] ||
+          row['resource_id'] != null && row['resource_id'] != r.id ||
+          row['mushaf_id'] != null && row['mushaf_id'] != r.id) {
+        throw Failure.invalid;
+      }
+      final key = identifier(row['id']).toString();
+      final loc = switch (kind) {
+        'translation' ||
+        'tafsir' ||
+        'audio_file' => reference(row['verse_key']).surah,
+        'mushaf_word' || 'mushaf_line' => identifier(row['page_number']),
+        _ => row['chapter_id'] as int?,
+      };
+      if (kind == 'mushaf_word') {
+        identifier(row['word_id']);
+        requiredText(row['text']);
+      }
+      if (kind == 'translation' || kind == 'tafsir') requiredText(row['text']);
+      if (kind == 'audio_file' && row['recitation_id'] != r.id) {
+        throw Failure.invalid;
+      }
+      return {
+        'kind': kind,
+        'k': key,
+        'loc': loc,
+        'link': kind == 'word'
+            ? reference(row['verse_key']).ayah
+            : row['word_id'],
+        'payload': jsonEncode(row),
+      };
+    }).toList();
+    c.remove('data');
+  }
+  return delta;
+});
+
+class ContentSync {
+  ContentSync(this.api, this.store);
+  int _revision = 0;
+  int get revision => _revision;
+  final FoundationApi api;
+  final SqliteStore store;
+  final _pending = <Resource, Future<void>>{};
+  String scope(Resource r) => '${api.client.options.baseUrl}${r.group}/${r.id}';
+  Future<void> ensure(Resource r) => _pending[r] ??= _run(r).whenComplete(() {
+    _pending.remove(r);
+  });
+  Future<void> _run(Resource r) async {
+    final key = scope(r);
+    final saved = await store.access(
+      (db) => db.query('checkpoints', where: 'scope=?', whereArgs: [key]),
+    );
+    final old = saved.firstOrNull;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (old != null &&
+        now - (old['updated'] as int) <
+            const Duration(days: 6).inMilliseconds) {
+      return;
+    }
+    final raw = await api.get(
+      'sync/${r.group}/${r.id}',
+      checkpoint: old?['token'] as String?,
+    );
+    final delta = await Isolate.run(() => parseDelta(raw, r));
+    await store.access(
+      (db) => db.transaction((txn) async {
+        await applyDelta(txn, key, r, delta, now);
+        if (r.group == 'recitations' &&
+            old != null &&
+            (delta['changes'] as List).isNotEmpty) {
+          await RecordingFiles.reconcile(r.id, (id) async {
+            final rows = await txn.query(
+              'resources',
+              columns: ['payload'],
+              where: 'scope=? AND kind=? AND k=?',
+              whereArgs: [key, 'audio_file', id],
+            );
+            return rows.isEmpty
+                ? null
+                : jsonDecode(rows.single['payload'] as String) as Json;
+          });
+        }
+      }),
+    );
+    if ((delta['changes'] as List).isNotEmpty) _revision++;
+  }
+
+  Future<List<Json>> rows(Resource r, String kind, [int? loc]) async {
+    final result = await store.access(
+      (db) => db.query(
+        'resources',
+        columns: ['payload'],
+        where: 'scope=? AND kind=?${loc == null ? '' : ' AND loc=?'}',
+        whereArgs: [scope(r), kind, ?loc],
+      ),
+    );
+    return result
+        .map((row) => jsonDecode(row['payload'] as String) as Json)
+        .toList();
+  }
+
+  Future<int> wordCount(Verse ref) async {
+    final values = await store.access(
+      (db) => db.query(
+        'resources',
+        columns: ['payload'],
+        where: 'scope=? AND kind=? AND loc=? AND link=?',
+        whereArgs: [scope(core), 'word', ref.surah, ref.ayah],
+      ),
+    );
+    return values
+        .where(
+          (row) =>
+              jsonDecode(row['payload'] as String)['char_type_name'] == 'word',
+        )
+        .length;
+  }
+
+  Future<Leaf?> page(int n) async {
+    final records = await store.access(
+      (db) => db.rawQuery(
+        'SELECT m.payload AS layout,w.payload AS word FROM resources m LEFT JOIN resources w ON w.scope=? AND w.kind=? AND w.k=CAST(m.link AS TEXT) WHERE m.scope=? AND m.kind=? AND m.loc=?',
+        [scope(core), 'word', scope(layout), 'mushaf_word', n],
+      ),
+    );
+    if (records.isEmpty || records.any((r) => r['word'] == null)) return null;
+    final lines = await rows(layout, 'mushaf_line', n);
+    final divisions = <String, List<Json>>{
+      for (final name in ['juz', 'hizb']) name: await rows(core, name),
+    };
+    return Isolate.run(() => assemble(n, records, lines, divisions));
+  }
+}
+
+Future<void> applyDelta(
+  Transaction txn,
+  String key,
+  Resource r,
+  Json delta,
+  int now,
+) async {
+  bool removed = false;
+  for (final change in (delta['changes'] as List).cast<Json>()) {
+    final op = change['op'];
+    if (op == 'replace' || op == 'remove') {
+      await txn.delete('resources', where: 'scope=?', whereArgs: [key]);
+      removed = op == 'remove';
+      if (removed) continue;
+    }
+    if (op == 'delete') {
+      await txn.delete(
+        'resources',
+        where: 'scope=? AND kind=? AND k=?',
+        whereArgs: [key, change['kind'], change['key']],
+      );
+      continue;
+    }
+    final rows = change['rows'] as List;
+    for (var i = 0; i < rows.length; i += 500) {
+      final batch = txn.batch();
+      for (final row in rows.skip(i).take(500).cast<Json>()) {
+        batch.insert(
+          'resources',
+          {'scope': key, ...row},
+          conflictAlgorithm: op == 'put'
+              ? ConflictAlgorithm.replace
+              : ConflictAlgorithm.abort,
+        );
+      }
+      await batch.commit(noResult: true);
+    }
+  }
+  if ((r == core || r == layout) && (delta['changes'] as List).isNotEmpty) {
+    final prefix = key.substring(
+      0,
+      key.length - r.group.length - r.id.toString().length - 1,
+    );
+    await txn.delete(
+      'online',
+      where: 'instr(id,?)=1',
+      whereArgs: ['online:$prefix'],
+    );
+  }
+  if (!removed) {
+    final counts = await txn.rawQuery(
+      'SELECT kind,COUNT(*) AS n FROM resources WHERE scope=? GROUP BY kind',
+      [key],
+    );
+    final byKind = {for (final row in counts) row['kind']: row['n']};
+    final expected = switch (r.group) {
+      'quran_core' => {
+        'chapter': 114,
+        'verse': 6236,
+        'word': 83665,
+        'juz': 30,
+        'hizb': 60,
+        'rub_el_hizb': 240,
+      },
+      'mushafs' => {'mushaf_page': Mushaf.last},
+      _ => <String, int>{},
+    };
+    if (counts.isEmpty ||
+        expected.entries.any((e) => byKind[e.key] != e.value)) {
+      throw Failure.invalid;
+    }
+    if (r == layout) {
+      final pages = await txn.rawQuery(
+        "SELECT COUNT(DISTINCT loc) FROM resources WHERE scope=? AND kind='mushaf_word' AND loc BETWEEN 1 AND ?",
+        [key, Mushaf.last],
+      );
+      if (Sqflite.firstIntValue(pages) != Mushaf.last) throw Failure.invalid;
+    }
+  }
+  await txn.insert('checkpoints', {
+    'scope': key,
+    'token': delta['checkpoint'],
+    'updated': now,
+  }, conflictAlgorithm: ConflictAlgorithm.replace);
+}
+
+Leaf assemble(
+  int n,
+  List<Map<String, Object?>> records,
+  List<Json> lines,
+  Map<String, List<Json>> divisions,
+) => checked(() {
+  final refs = <int, Verse>{};
+  final words = records.map((record) {
+    final w = jsonDecode(record['word'] as String) as Json;
+    final m = jsonDecode(record['layout'] as String) as Json;
+    if (m['verse_id'] != w['verse_id'] ||
+        m['position_in_verse'] != w['position'] ||
+        m['char_type_name'] != w['char_type_name']) {
+      throw Failure.invalid;
+    }
+    refs[identifier(w['verse_id'])] = reference(w['verse_key']);
+    return {
+      'verse_key': w['verse_key'],
+      'position': w['position'],
+      'line_number': m['line_number'],
+      'text_uthmani': m['text'],
+      'char_type_name': w['char_type_name'],
+      'order': identifier(m['position_in_page']),
+    };
+  }).toList()..sort((a, b) => (a['order'] as int).compareTo(b['order'] as int));
+  for (var i = 0; i < words.length; i++) {
+    if (words[i]['order'] != i + 1) throw Failure.invalid;
+  }
+  return decodePage({
+    'page': n,
+    'mushaf': Mushaf.id,
+    'total_words': words.length,
+    'words': words,
+    'lines': lines
+        .where(
+          (l) =>
+              l['line_type'] == 'surah_name' ||
+              l['line_type'] == 'bismillah' && l['text'] != null,
+        )
+        .toList(),
+    for (final e in divisions.entries)
+      e.key: divisionNumbers(e.key, e.value, refs),
+  }, n);
+});
+
+List<int> divisionNumbers(String kind, List<Json> rows, Map<int, Verse> refs) =>
+    checked(() {
+      final result = <int>{};
+      for (final entry in refs.entries) {
+        final match = rows
+            .where(
+              (row) =>
+                  entry.key >= identifier(row['first_verse_id']) &&
+                  entry.key <= identifier(row['last_verse_id']),
+            )
+            .single;
+        final ref = entry.value;
+        final mapping = match['verse_mapping'] as Json;
+        final range = requiredText(mapping[ref.surah.toString()]).split('-');
+        if (range.length > 2 ||
+            ref.ayah < int.parse(range.first) ||
+            ref.ayah > int.parse(range.last)) {
+          throw Failure.invalid;
+        }
+        result.add(identifier(match['${kind}_number']));
+      }
+      return result.toList()..sort();
+    });
+
+extension OfflineIndex on ContentSync {
+  Future<List<Resource>> tracked() async {
+    await store.access(
+      (db) => db.delete(
+        'online',
+        where: 'expires<=?',
+        whereArgs: [DateTime.now().millisecondsSinceEpoch],
+      ),
+    );
+    final prefix = api.client.options.baseUrl;
+    final keys = await store.access(
+      (db) => db.query('checkpoints', columns: ['scope']),
+    );
+    return [
+      for (final key
+          in keys
+              .map((e) => e['scope'] as String)
+              .where((s) => s.startsWith(prefix)))
+        (
+          group: key.substring(prefix.length).split('/').first,
+          id: int.parse(key.split('/').last),
+        ),
+    ];
+  }
+
+  Future<List<Chapter>?> chapters() async {
+    final chapters = await rows(core, 'chapter');
+    if (chapters.isEmpty) return null;
+    final ranges = await store.access(
+      (db) => db.rawQuery(
+        "SELECT w.loc AS chapter,MIN(m.loc) AS first,MAX(m.loc) AS last FROM resources w JOIN resources m ON w.k=CAST(m.link AS TEXT) WHERE w.scope=? AND w.kind='word' AND m.scope=? AND m.kind='mushaf_word' GROUP BY w.loc",
+        [scope(core), scope(layout)],
+      ),
+    );
+    if (ranges.length != Mushaf.surahs) return null;
+    chapters.sort((a, b) => identifier(a['id']).compareTo(identifier(b['id'])));
+    for (final row in ranges) {
+      chapters[identifier(row['chapter']) - 1]['pages'] = [
+        row['first'],
+        row['last'],
+      ];
+    }
+    return decodeChapters({'chapters': chapters});
+  }
+}

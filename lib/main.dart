@@ -1,49 +1,97 @@
-import 'package:al_furqan/Feature/presentation/bloc/detailSurahBloc/detail_surah_bloc.dart';
-import 'package:al_furqan/Feature/presentation/bloc/surahCubit/surah_list_cubit.dart';
-import 'package:al_furqan/common/app_colors.dart';
-import 'package:flutter/material.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'Feature/presentation/bloc/detailSurahCubit/detail_surah_list_cubit.dart';
-import 'Feature/presentation/bloc/surahBloc/surah_bloc.dart';
-import 'Feature/presentation/pages/hom_page.dart';
-import 'locator_service.dart' as depinjection;
-import 'locator_service.dart';
+import 'package:material_ui/material_ui.dart';
 
-Future<void> main() async {
+import 'Feature/data/reader/player.dart';
+import 'Feature/data/reader/storage.dart';
+import 'Feature/data/reader/sync.dart';
+import 'Feature/data/reader/foundation_repository.dart';
+import 'Feature/domain/reader/audio.dart';
+import 'Feature/domain/reader/reader.dart';
+import 'Feature/presentation/reader/audio_bloc.dart';
+import 'Feature/presentation/reader/reader_bloc.dart';
+import 'Feature/presentation/reader/quran_reader_page.dart';
+import 'common/assets.dart';
+import 'core/extensions/dio_extension.dart';
+import 'core/reader/design.dart';
+import 'core/reader/foundation.dart';
+
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await depinjection.init();
-  runApp(const MyApp());
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      ReaderAssets.font,
+    ], await rootBundle.loadString(ReaderAssets.license));
+  });
+  final api = FoundationApi(
+    DioX.setupDio(
+      serverUrl: FoundationApi.base(FoundationApi.endpoint),
+      interceptors: const [],
+    ),
+  );
+  final store = SqliteStore();
+  runApp(
+    MyApp(
+      repository: FoundationRepository(
+        api,
+        store,
+        sync: ContentSync(api, store),
+        reconnect: Connectivity().onConnectivityChanged.where(
+          (states) => states.any((s) => s != ConnectivityResult.none),
+        ),
+      ),
+      createPlayer: ReaderPlayer.new,
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({
+    super.key,
+    required this.repository,
+    required this.createPlayer,
+  });
+  final ReaderRepository repository;
+  final Recitation Function() createPlayer;
+  @override
+  Widget build(BuildContext context) => RepositoryProvider<ReaderRepository>(
+    create: (_) => repository,
+    dispose: (r) => r.close(),
+    child: MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) =>
+              QuranReaderBloc(ReadPage(repository), timeout: R.autoHide)
+                ..add(OpenReader()),
+        ),
+        BlocProvider(create: (_) => QuranAudioBloc(repository, createPlayer())),
+      ],
+      child: const ReaderApp(),
+    ),
+  );
+}
 
-  // This widget is the root of your application.
+class ReaderApp extends StatelessWidget {
+  const ReaderApp({super.key});
   @override
   Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider<SurahListCubit>(
-          create: (context) => sl<SurahListCubit>()..loadSurah(),
-        ),
-        BlocProvider<SurahBloc>(
-          create: (context) => sl<SurahBloc>(),
-        ),
-        BlocProvider<DetailSurahListCubit>(
-          create: (context) => sl<DetailSurahListCubit>()..detaiLoadSurah(),
-        ),
-        BlocProvider<DetailSurahBloc>(
-          create: (context) => sl<DetailSurahBloc>(),
-        ),
-      ],
-      child: MaterialApp(
+    return BlocBuilder<QuranReaderBloc, ReaderState>(
+      buildWhen: (a, b) => a.position.dark != b.position.dark,
+      builder: (_, state) => MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ThemeData.dark().copyWith(
-        
-          backgroundColor: AppColors.mainBgColor,
-          scaffoldBackgroundColor: AppColors.mainBgColor,
-        ),
-        home: const HomePage(),
+        locale: const Locale('ru'),
+        supportedLocales: const [Locale('ru')],
+        localizationsDelegates: const [
+          ReaderDelegate(),
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        onGenerateTitle: (c) => c.t('title'),
+        theme: readingTheme(false),
+        darkTheme: readingTheme(true),
+        themeMode: state.position.dark ? ThemeMode.dark : ThemeMode.light,
+        home: const QuranReaderPage(),
       ),
     );
   }
