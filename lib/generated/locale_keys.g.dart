@@ -79,6 +79,9 @@ abstract class LocaleKeys {
   static const audio = 'audio';
   static const storage = 'storage';
   static const offline = 'offline';
+  static const localUsb = 'localUsb';
+  static const localNetwork = 'localNetwork';
+  static const secureConnection = 'secureConnection';
   static const invalid = 'invalid';
   static const server = 'server';
   static const unavailable = 'unavailable';
@@ -95,6 +98,14 @@ abstract class LocaleKeys {
   static const translationTab = 'translationTab';
   static const credit = 'credit';
   static const chooseVoice = 'chooseVoice';
+  static const downloadText = 'downloadText';
+  static const checkText = 'checkText';
+  static const saveText = 'saveText';
+  static const downloadLayout = 'downloadLayout';
+  static const checkLayout = 'checkLayout';
+  static const saveLayout = 'saveLayout';
+  static const receivedMb = 'receivedMb';
+  static const loadingStep = 'loadingStep';
   static const loading = 'loading';
   static const error = 'error';
   static const position = 'position';

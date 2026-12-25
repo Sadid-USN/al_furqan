@@ -30,13 +30,17 @@ class FoundationApi {
   int _running = 0;
   bool _closed = false;
 
-  Future<String> get(String path, {String? checkpoint}) {
+  Future<String> get(
+    String path, {
+    String? checkpoint,
+    ProgressCallback? onReceive,
+  }) {
     if (client.options.baseUrl.isEmpty) throw Failure.configuration;
     if (_closed) throw Failure.cancelled;
     final token = CancelToken();
     return (_active[path] ??= (
       cancel: token,
-      response: _fetch(path, token, checkpoint).whenComplete(() {
+      response: _fetch(path, token, checkpoint, onReceive).whenComplete(() {
         if (_active[path]?.cancel == token) _active.remove(path);
       }),
     )).response;
@@ -46,6 +50,7 @@ class FoundationApi {
     String path,
     CancelToken token,
     String? checkpoint,
+    ProgressCallback? onReceive,
   ) async {
     if (_running >= concurrency) {
       final ready = Completer<void>();
@@ -63,6 +68,7 @@ class FoundationApi {
           final result = await client.get<String>(
             path,
             cancelToken: token,
+            onReceiveProgress: onReceive,
             options: Options(
               followRedirects: false,
               headers: {'x-sync-checkpoint': ?checkpoint},
@@ -90,7 +96,11 @@ class FoundationApi {
           }
         } on DioException catch (e) {
           if (CancelToken.isCancel(e)) throw Failure.cancelled;
-          problem = Failure.offline;
+          if (e.type == DioExceptionType.badCertificate ||
+              e.error is TlsException) {
+            throw Failure.secureConnection;
+          }
+          problem = _connectionFailure(e.requestOptions.uri.host);
         }
         if (attempt >= 2 || (delay?.inSeconds ?? 0) > 8) throw problem;
         await Future.any([
@@ -105,6 +115,22 @@ class FoundationApi {
         _waiting.removeFirst().complete();
       }
     }
+  }
+
+  static Failure _connectionFailure(String host) {
+    final address = InternetAddress.tryParse(host);
+    if (host == 'localhost' || address?.isLoopback == true) {
+      return Failure.localUsb;
+    }
+    if (address?.type == InternetAddressType.IPv4) {
+      final bytes = address!.rawAddress;
+      if (bytes[0] == 10 ||
+          (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+          (bytes[0] == 192 && bytes[1] == 168)) {
+        return Failure.localNetwork;
+      }
+    }
+    return Failure.offline;
   }
 
   void cancelPagesExcept(int n) {

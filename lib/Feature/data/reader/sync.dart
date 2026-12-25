@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
@@ -87,8 +88,21 @@ Json parseDelta(String raw, Resource r) => checked(() {
   return delta;
 });
 
+// Keep the isolate closure independent of the database and progress callbacks.
+Future<Json> _parseInBackground(String raw, Resource r) =>
+    Isolate.run(() => parseDelta(raw, r));
+
 class ContentSync {
   ContentSync(this.api, this.store);
+  final _progress =
+      StreamController<({Resource resource, Preparation? value})>.broadcast();
+  Stream<({Resource resource, Preparation? value})> get progress =>
+      _progress.stream;
+  Future<void> closeProgress() => _progress.close();
+  void _report(Resource r, Preparation? value) {
+    if (!_progress.isClosed) _progress.add((resource: r, value: value));
+  }
+
   int _revision = 0;
   int get revision => _revision;
   final FoundationApi api;
@@ -110,32 +124,75 @@ class ContentSync {
             const Duration(days: 6).inMilliseconds) {
       return;
     }
-    final raw = await api.get(
-      'sync/${r.group}/${r.id}',
-      checkpoint: old?['token'] as String?,
-    );
-    final delta = await Isolate.run(() => parseDelta(raw, r));
-    await store.access(
-      (db) => db.transaction((txn) async {
-        await applyDelta(txn, key, r, delta, now);
-        if (r.group == 'recitations' &&
-            old != null &&
-            (delta['changes'] as List).isNotEmpty) {
-          await RecordingFiles.reconcile(r.id, (id) async {
-            final rows = await txn.query(
-              'resources',
-              columns: ['payload'],
-              where: 'scope=? AND kind=? AND k=?',
-              whereArgs: [key, 'audio_file', id],
-            );
-            return rows.isEmpty
-                ? null
-                : jsonDecode(rows.single['payload'] as String) as Json;
-          });
-        }
-      }),
-    );
-    if ((delta['changes'] as List).isNotEmpty) _revision++;
+    final preparing = old == null && (r == core || r.group == 'mushafs');
+    void report(PreparationStep step, {int bytes = 0, double? fraction}) {
+      if (preparing) _report(r, (step: step, bytes: bytes, fraction: fraction));
+    }
+
+    final download = r == core
+        ? PreparationStep.downloadText
+        : PreparationStep.downloadLayout;
+    final save = r == core
+        ? PreparationStep.saveText
+        : PreparationStep.saveLayout;
+    const updateBytes = 128 * 1024;
+    var last = 0;
+    try {
+      report(download);
+      final raw = await api.get(
+        'sync/${r.group}/${r.id}',
+        checkpoint: old?['token'] as String?,
+        onReceive: !preparing
+            ? null
+            : (received, total) {
+                if (received >= last &&
+                    received - last < updateBytes &&
+                    received != total) {
+                  return;
+                }
+                last = received;
+                // A compressed stream can have an unknown or compressed Content-Length.
+                report(download, bytes: received);
+              },
+      );
+      report(
+        r == core ? PreparationStep.checkText : PreparationStep.checkLayout,
+      );
+      final delta = await _parseInBackground(raw, r);
+      report(save, fraction: 0);
+      await store.access(
+        (db) => db.transaction((txn) async {
+          await applyDelta(
+            txn,
+            key,
+            r,
+            delta,
+            now,
+            onBatch: preparing
+                ? (fraction) => report(save, fraction: fraction)
+                : null,
+          );
+          if (r.group == 'recitations' &&
+              old != null &&
+              (delta['changes'] as List).isNotEmpty) {
+            await RecordingFiles.reconcile(r.id, (id) async {
+              final rows = await txn.query(
+                'resources',
+                columns: ['payload'],
+                where: 'scope=? AND kind=? AND k=?',
+                whereArgs: [key, 'audio_file', id],
+              );
+              return rows.isEmpty
+                  ? null
+                  : jsonDecode(rows.single['payload'] as String) as Json;
+            });
+          }
+        }),
+      );
+      if ((delta['changes'] as List).isNotEmpty) _revision++;
+    } finally {
+      if (preparing) _report(r, null);
+    }
   }
 
   Future<List<Json>> rows(Resource r, String kind, [int? loc]) async {
@@ -233,10 +290,17 @@ Future<void> applyDelta(
   String key,
   Resource r,
   Json delta,
-  int now,
-) async {
+  int now, {
+  void Function(double)? onBatch,
+}) async {
+  const batchSize = 500;
+  final changes = (delta['changes'] as List).cast<Json>();
+  final total = onBatch == null
+      ? 0
+      : changes.fold<int>(0, (n, c) => n + ((c['rows'] as List?)?.length ?? 0));
+  var processed = 0;
   bool removed = false;
-  for (final change in (delta['changes'] as List).cast<Json>()) {
+  for (final change in changes) {
     final op = change['op'];
     if (op == 'replace' || op == 'remove') {
       await txn.delete('resources', where: 'scope=?', whereArgs: [key]);
@@ -252,9 +316,9 @@ Future<void> applyDelta(
       continue;
     }
     final rows = change['rows'] as List;
-    for (var i = 0; i < rows.length; i += 500) {
+    for (var i = 0; i < rows.length; i += batchSize) {
       final batch = txn.batch();
-      for (final row in rows.skip(i).take(500).cast<Json>()) {
+      for (final row in rows.skip(i).take(batchSize).cast<Json>()) {
         batch.insert(
           'resources',
           {'scope': key, ...row},
@@ -264,6 +328,10 @@ Future<void> applyDelta(
         );
       }
       await batch.commit(noResult: true);
+      if (total > 0) {
+        processed += (rows.length - i).clamp(0, batchSize);
+        onBatch?.call(processed / total);
+      }
     }
   }
   if ((r == core || r.group == 'mushafs') &&

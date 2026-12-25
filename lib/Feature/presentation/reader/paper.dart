@@ -10,6 +10,7 @@ import '../../../core/reader/design.dart';
 import '../../../core/localization.dart';
 import '../../domain/reader/reader.dart';
 import 'reader_bloc.dart';
+import 'reader_loader.dart';
 import 'failure_label.dart';
 import 'audio_bloc.dart';
 import 'controls.dart';
@@ -43,7 +44,7 @@ class ReaderPaper extends StatelessWidget {
             if (leaf != null && !back) PageHeading(leaf: leaf, style: folio),
             Expanded(
               child: leaf == null
-                  ? LoadStatus(error: error)
+                  ? LoadStatus(error: error, loader: const ReaderLoader())
                   : back
                   ? ReversePage(leaf: leaf, key: ValueKey(number))
                   : BlocProvider(
@@ -118,7 +119,7 @@ class Original extends StatelessWidget {
     // Keep the source order and omit only rows with no displayable content.
     final rows = {...lines.keys, ...titles.keys, ...invocations.keys}.toList()
       ..sort();
-    return LayoutBuilder(
+    final page = LayoutBuilder(
       builder: (c, bounds) {
         final height = math.min(
           bounds.maxHeight / rows.length,
@@ -175,6 +176,7 @@ class Original extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: size,
                                     fontFamily: font,
+                                    fontWeight: FontWeight.normal,
                                     color: c.paper.ink,
                                     height: R.textHeight,
                                   ),
@@ -188,6 +190,13 @@ class Original extends StatelessWidget {
           ),
         );
       },
+    );
+    // The bundled Mushaf fonts have only regular outlines. iOS Bold Text
+    // otherwise synthesizes heavier strokes, including the vowel marks.
+    if (Theme.of(context).platform != TargetPlatform.iOS) return page;
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(boldText: false),
+      child: page,
     );
   }
 }
@@ -216,6 +225,7 @@ class ArabicLine extends StatelessWidget {
     });
     final style = TextStyle(
       fontFamily: font,
+      fontWeight: FontWeight.normal,
       fontSize: size,
       height: R.textHeight,
       color: context.paper.ink,
@@ -373,13 +383,14 @@ class _VerseFrame extends CustomPainter {
 }
 
 class LoadStatus extends StatelessWidget {
-  const LoadStatus({super.key, this.error, this.retry});
+  const LoadStatus({super.key, this.error, this.retry, this.loader});
+  final Widget? loader;
   final Failure? error;
   final VoidCallback? retry;
   @override
   Widget build(BuildContext context) => Center(
     child: error == null
-        ? const AlFrurqanLoader()
+        ? loader ?? const AlFrurqanLoader()
         : SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,

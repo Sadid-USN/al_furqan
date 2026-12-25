@@ -1,0 +1,44 @@
+{
+	admin off
+	default_sni {$READER_HOST}
+	persist_config off
+}
+
+(public_ip) {
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			profile shortlived
+		}
+	}
+}
+
+(automatic) {
+	# Default issuer for DNS names and local testing.
+}
+
+{$READER_HOST} {
+	import {$READER_TLS:automatic}
+	@approved {
+		remote_ip {$READER_CLIENTS}
+		method GET
+		path /reader/production/*
+	}
+	handle @approved {
+		encode gzip
+		request_body {
+			max_size 1KB
+		}
+		reverse_proxy reader:8080 {
+			header_up -*
+			header_up X-Sync-Checkpoint {http.request.header.X-Sync-Checkpoint}
+			import /etc/caddy/gateway.caddy
+			transport http {
+				response_header_timeout 90s
+			}
+		}
+	}
+	handle {
+		respond 403
+	}
+}

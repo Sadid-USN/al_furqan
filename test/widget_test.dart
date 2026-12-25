@@ -13,6 +13,7 @@ import 'package:al_furqan/Feature/presentation/reader/reader_bloc.dart';
 import 'package:al_furqan/Feature/presentation/reader/quran_reader_page.dart';
 import 'package:al_furqan/Feature/presentation/reader/ornament.dart';
 import 'package:al_furqan/core/reader/design.dart';
+import 'package:al_furqan/common/assets.dart';
 import 'package:al_furqan/main.dart';
 import 'package:al_furqan/core/localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,6 +36,16 @@ class Memory implements ReaderStore {
 
   @override
   Future<void> close() async {}
+}
+
+class FontProbe extends Repository {
+  FontProbe(int edition) {
+    selectedMushaf = edition;
+  }
+
+  @override
+  Future<Leaf> page(int n) async =>
+      (await super.page(n)).copyWith(mushaf: selectedMushaf);
 }
 
 class ShortSpread extends Repository {
@@ -183,7 +194,39 @@ class CompletingPlayer extends Player {
 
 Future<void> settle() async =>
     Future<void>.delayed(const Duration(milliseconds: 15));
+
+class PreparingReader extends Repository implements ReaderPreparation {
+  final stages = StreamController<Preparation?>();
+  @override
+  Stream<Preparation?> get preparation => stages.stream;
+  @override
+  Future<Leaf> page(int n) => n == 1 ? pending.future : super.page(n);
+}
+
+class RecoveringReader extends Repository implements ReaderUpdates {
+  final updates = StreamController<void>();
+  @override
+  Stream<void> get revisions => updates.stream;
+  bool connected = false;
+  @override
+  Future<Leaf> page(int n) async {
+    if (!connected) throw Failure.localUsb;
+    return super.page(n);
+  }
+}
+
 void main() {
+  test('successful sync clears the previous connection error', () async {
+    final repo = RecoveringReader();
+    final bloc = QuranReaderBloc(ReadPage(repo))..add(OpenReader());
+    addTearDown(repo.updates.close);
+    addTearDown(bloc.close);
+    await bloc.stream.firstWhere((s) => s.errors[1] == Failure.localUsb);
+    repo.connected = true;
+    repo.updates.add(null);
+    final recovered = await bloc.stream.firstWhere((s) => s.current != null);
+    expect(recovered.errors.containsKey(1), isFalse);
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() async {
     // Cached asset futures belong to the previous widget test's async zone.
@@ -192,6 +235,41 @@ void main() {
     EasyLocalization.logger.enableBuildModes = [];
     await EasyLocalization.ensureInitialized();
   });
+  testWidgets('light first launch shows real download and save progress', (
+    t,
+  ) async {
+    final repo = PreparingReader();
+    await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect(const Position().dark, isFalse);
+    expect(
+      Theme.of(t.element(find.byType(Scaffold).first)).brightness,
+      Brightness.light,
+    );
+    repo.stages.add((
+      step: PreparationStep.downloadText,
+      bytes: 2500000,
+      fraction: null,
+    ));
+    await t.pump();
+    await t.pump();
+    expect(find.text('Step 1 of 6 · 2.5 MB received'), findsOneWidget);
+    repo.stages.add((
+      step: PreparationStep.saveLayout,
+      bytes: 0,
+      fraction: 0.5,
+    ));
+    await t.pump();
+    await t.pump();
+    expect(find.text('Step 6 of 6 · 50%'), findsOneWidget);
+    repo.pending.complete(leaf(1));
+    await t.pumpAndSettle();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await repo.stages.close();
+  });
+
   testWidgets(
     'English by default, switch to Russian and persist without losing position',
     (t) async {
@@ -746,6 +824,47 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 60));
     expect(b.state.panels, isFalse);
   });
+  for (final (edition, family) in [
+    (Mushaf.kfgqpc, ReaderAssets.hafs),
+    (Mushaf.id, ReaderAssets.font),
+  ]) {
+    testWidgets(
+      'iOS Bold Text preserves regular $family glyphs and bold interface labels',
+      (t) async {
+        t.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(boldText: true);
+        addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        final repo = FontProbe(edition)
+          ..last = const Position(page: 440, informed: true);
+        await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
+        await t.pumpAndSettle();
+        final text = t
+            .widgetList<RichText>(
+              find.descendant(
+                of: find.byType(Original),
+                matching: find.byType(RichText),
+              ),
+            )
+            .map((w) => w.text.style)
+            .whereType<TextStyle>();
+        for (final font in [family, ReaderAssets.surahNames]) {
+          final weights = text
+              .where((s) => s.fontFamily == font)
+              .map((s) => s.fontWeight);
+          expect(weights, isNotEmpty);
+          expect(weights, everyElement(FontWeight.normal));
+        }
+        final folio = t.widget<RichText>(
+          find.descendant(
+            of: find.text('440'),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(folio.text.style?.fontWeight, FontWeight.bold);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
   testWidgets(
     'short pages start high and missing opening text leaves no empty row',
     (t) async {

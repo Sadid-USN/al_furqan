@@ -1,0 +1,38 @@
+name: alfurqan
+services:
+  reader:
+    build: .
+    env_file: ${READER_ENV_FILE:-/etc/al-furqan/reader.env}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.status===204?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+  https:
+    image: caddy:2-alpine
+    depends_on:
+      reader:
+        condition: service_healthy
+    environment:
+      READER_TLS: ${READER_TLS:-automatic}
+      READER_HOST: ${READER_HOST:?Set READER_HOST}
+      READER_CLIENTS: ${READER_CLIENTS:?Set allowed client addresses}
+    ports:
+      - "${READER_HTTP_BIND:-80}:80"
+      - "${READER_HTTPS_BIND:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${READER_GATEWAY_FILE:-/etc/al-furqan/gateway.caddy}:/etc/caddy/gateway.caddy:ro
+      - certificates:/data
+    read_only: true
+    tmpfs: [/config]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+volumes:
+  certificates:

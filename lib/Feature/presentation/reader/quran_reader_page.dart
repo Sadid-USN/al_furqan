@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../common/al_frurqan_loader.dart';
+import 'reader_loader.dart';
 import '../../../core/reader/design.dart';
 import '../../../core/localization.dart';
 import '../../domain/reader/reader.dart';
@@ -36,7 +36,7 @@ class QuranReaderPage extends HookWidget {
                   create: (_) => ListeningGuard(),
                   child: const ReaderBook(),
                 )
-              : const Center(child: AlFrurqanLoader()),
+              : const Center(child: ReaderLoader()),
         ),
       ),
     );

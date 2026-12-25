@@ -77,6 +77,11 @@ final class _Notes extends ReaderEvent {
   final Failure? error;
 }
 
+final class _Preparing extends ReaderEvent {
+  const _Preparing(this.progress);
+  final Preparation? progress;
+}
+
 final class _Revision extends ReaderEvent {}
 
 final class _StorageError extends ReaderEvent {}
@@ -86,6 +91,7 @@ abstract class ReaderState with _$ReaderState {
   const ReaderState._();
   const factory ReaderState({
     @Default(Position()) Position position,
+    Preparation? preparation,
     @Default(false) bool ready,
     @Default(false) bool panels,
     @Default(false) bool flipping,
@@ -126,6 +132,11 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
         if (!isClosed) add(_Revision());
       });
     }
+    if (source is ReaderPreparation) {
+      _progress = (source as ReaderPreparation).preparation.listen((value) {
+        if (!isClosed) add(_Preparing(value));
+      });
+    }
     on<OpenReader>(_open);
     on<Browse>(_browse);
     on<ReaderEvent>(
@@ -136,6 +147,7 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
   final ReadPage read;
   final Duration timeout;
   ReaderRepository get repo => read.repository;
+  StreamSubscription<Preparation?>? _progress;
   StreamSubscription<void>? _changes;
   Timer? _timer;
   int _version = 0, _menuVersion = 0;
@@ -316,6 +328,11 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
         next = p.copyWith(edition: value);
         emit(state.copyWith(entries: null, reverseError: null));
         reload = true;
+      case _Preparing(:final progress):
+        if (state.current == null || progress == null) {
+          emit(state.copyWith(preparation: progress));
+        }
+        return;
       case _Revision():
         // Keep the current leaf visible until the refreshed page is validated.
         _version++;
@@ -343,7 +360,9 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
         emit(
           state.copyWith(
             pages: {...state.pages, n: ?leaf},
-            errors: {...state.errors, n: ?error},
+            errors: error == null
+                ? ({...state.errors}..remove(n))
+                : {...state.errors, n: error},
           ),
         );
         if (n == p.page && state.current != null) unawaited(_reverse());
@@ -373,6 +392,7 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
   @override
   Future<void> close() async {
     _timer?.cancel();
+    await _progress?.cancel();
     await _changes?.cancel();
     await super.close();
     await _writes;

@@ -40,6 +40,7 @@ class SurahBanner extends StatelessWidget {
             textScaler: TextScaler.noScaling,
             style: TextStyle(
               fontFamily: ReaderAssets.surahNames,
+              fontWeight: FontWeight.normal,
               fontSize: size * R.bannerText,
               height: 1,
               color: context.paper.ink,
