@@ -1,7 +1,7 @@
 name: al_furqan
 description: Al-Furqan offline Quran reader for Quran Foundation.
 publish_to: none
-version: 1.0.0+1
+version: 1.0.0+18
 
 environment:
   sdk: ^3.14.0
@@ -23,6 +23,11 @@ dependencies:
   path: ^1.9.1
   connectivity_plus: ^7.3.2
   easy_localization: ^3.0.8
+  talker: 5.4.0
+  talker_flutter: 5.4.0
+  talker_dio_logger: 5.4.0
+  talker_bloc_logger: 5.4.0
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:

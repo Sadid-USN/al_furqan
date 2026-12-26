@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:al_furqan/Feature/data/reader/contract.dart';
+import 'package:al_furqan/Feature/presentation/reader/diagnostics.dart';
+import 'package:talker/talker.dart';
 import 'package:al_furqan/Feature/data/reader/sync.dart';
 import 'package:al_furqan/Feature/data/reader/storage.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -14,11 +16,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('HTTPS reader returns the complete chapter catalog', () async {
-    const endpoint = String.fromEnvironment('READER_URL');
+    const endpoint = FoundationApi.endpoint;
     const ca = String.fromEnvironment('READER_TEST_CA');
     final base = FoundationApi.base(endpoint);
     if (base.isEmpty) throw ArgumentError('Missing HTTPS reader address');
-    final client = DioX.setupDio(serverUrl: base, interceptors: const []);
+    final diagnostics = ReaderDiagnostics();
+    final client = DioX.setupDio(
+      serverUrl: base,
+      interceptors: [diagnostics.networkLogger()],
+    );
     if (ca.isNotEmpty && Uri.parse(base).host == 'localhost') {
       final context = SecurityContext()..setTrustedCertificates(ca);
       client.httpClientAdapter = IOHttpClientAdapter(
@@ -31,6 +37,9 @@ void main() {
         envelope(jsonDecode(await api.get('chapters'))),
       );
       expect(chapters, hasLength(Mushaf.surahs));
+      expect(diagnostics.history.first.key, TalkerKey.httpRequest);
+      expect(diagnostics.history.last.key, TalkerKey.httpResponse);
+      expect(diagnostics.history.last.message, startsWith('GET chapters 200'));
       stdout.writeln('HTTPS reader verified: ${chapters.length} chapters');
       if (const bool.fromEnvironment('CHECK_BOOTSTRAP')) {
         sqfliteFfiInit();

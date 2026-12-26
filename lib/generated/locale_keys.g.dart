@@ -3,6 +3,10 @@
 // ignore_for_file: constant_identifier_names
 
 abstract class  LocaleKeys {
+  static const checkServer = 'checkServer';
+  static const serverOk = 'serverOk';
+  static const diagnostics = 'diagnostics';
+  static const appVersion = 'appVersion';
   static const appearanceLanguage = 'appearanceLanguage';
   static const mushafChoice = 'mushafChoice';
   static const standardHafs = 'standardHafs';

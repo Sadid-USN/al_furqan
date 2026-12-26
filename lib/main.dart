@@ -1,9 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'Feature/presentation/reader/diagnostics.dart';
 import 'Feature/data/reader/player.dart';
 import 'Feature/data/reader/audio_library.dart';
 import 'Feature/presentation/reader/download_bloc.dart';
@@ -30,26 +32,45 @@ Future<void> main() async {
       ReaderAssets.font,
     ], await rootBundle.loadString(ReaderAssets.license));
   });
+  final diagnostics = ReaderDiagnostics();
+  Bloc.observer = diagnostics.observerForBlocs;
+  final previousFlutterError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    diagnostics.recordException(details.exception);
+    previousFlutterError?.call(details);
+  };
+  final dispatcher = WidgetsBinding.instance.platformDispatcher;
+  final previousError = dispatcher.onError;
+  dispatcher.onError = (error, stack) {
+    diagnostics.recordException(error);
+    return previousError?.call(error, stack) ?? false;
+  };
   final api = FoundationApi(
     DioX.setupDio(
       serverUrl: FoundationApi.base(FoundationApi.endpoint),
-      interceptors: const [],
+      interceptors: [diagnostics.networkLogger()],
     ),
   );
   final store = SqliteStore();
   final sync = ContentSync(api, store);
   runApp(
-    MyApp(
-      repository: FoundationRepository(
-        api,
-        store,
-        sync: sync,
-        reconnect: Connectivity().onConnectivityChanged.where(
-          (states) => states.any((s) => s != ConnectivityResult.none),
+    RepositoryProvider.value(
+      value: diagnostics,
+      child: MyApp(
+        repository: FoundationRepository(
+          api,
+          store,
+          sync: sync,
+          reconnect: Connectivity().onConnectivityChanged.where(
+            (states) => states.any((s) => s != ConnectivityResult.none),
+          ),
+        ),
+        createPlayer: () => ReaderPlayer(logger: diagnostics.networkLogger()),
+        library: LocalAudioLibrary(
+          sync,
+          http: Dio()..interceptors.add(diagnostics.networkLogger()),
         ),
       ),
-      createPlayer: ReaderPlayer.new,
-      library: LocalAudioLibrary(sync),
     ),
   );
 }
