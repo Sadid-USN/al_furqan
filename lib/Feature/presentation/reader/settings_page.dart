@@ -203,6 +203,7 @@ class ReaderSettingsPage extends StatelessWidget {
               title: LocaleKeys.aboutApp,
               onTap: () => SettingsDetails.open(context, SettingsSection.about),
             ),
+            const VersionDetails(),
           ],
         ),
       ),

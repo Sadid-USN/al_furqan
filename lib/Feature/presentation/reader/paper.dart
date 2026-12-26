@@ -18,7 +18,13 @@ import 'ornament.dart';
 import 'verse_selection.dart';
 
 class ReaderPaper extends StatelessWidget {
-  const ReaderPaper({super.key, required this.number, required this.back});
+  const ReaderPaper({
+    super.key,
+    this.zoom,
+    required this.number,
+    required this.back,
+  });
+  final TransformationController? zoom;
   final int number;
   final bool back;
 
@@ -49,7 +55,7 @@ class ReaderPaper extends StatelessWidget {
                   ? ReversePage(leaf: leaf, key: ValueKey(number))
                   : BlocProvider(
                       create: (_) => VerseSelectionBloc(),
-                      child: Original(leaf: leaf),
+                      child: Original(leaf: leaf, zoom: zoom),
                     ),
             ),
             Row(
@@ -168,7 +174,8 @@ class _Quarter extends CustomPainter {
 }
 
 class Original extends StatelessWidget {
-  const Original({super.key, required this.leaf});
+  const Original({super.key, required this.leaf, required this.zoom});
+  final TransformationController? zoom;
   final Leaf leaf;
   @override
   Widget build(BuildContext context) {
@@ -205,20 +212,28 @@ class Original extends StatelessWidget {
       ..sort();
     final page = LayoutBuilder(
       builder: (c, bounds) {
+        // Match the width to a full Mushaf page, even on short opening
+        // pages. Otherwise RTL justification spreads words across the screen.
+        final width = MediaQuery.orientationOf(c) == Orientation.landscape
+            ? math.min(
+                bounds.maxWidth,
+                bounds.maxHeight / (Mushaf.lines * R.maxLineRatio),
+              )
+            : bounds.maxWidth;
         final height = math.min(
           bounds.maxHeight / rows.length,
-          bounds.maxWidth * R.maxLineRatio,
+          width * R.maxLineRatio,
         );
         // Use a full page as the reference even on the shorter opening spread.
         final inset = ((bounds.maxHeight - height * Mushaf.lines) / 2)
-            .clamp(0.0, bounds.maxWidth * R.maxPageInset)
+            .clamp(0.0, width * R.maxPageInset)
             .toDouble();
         final preferred = height / R.mushafLineHeight;
         final diameter = height * R.markDiameter;
         final style = _pageStyle(
           lines.values,
           spans,
-          bounds.maxWidth,
+          width,
           diameter,
           TextStyle(
             inherit: false,
@@ -231,9 +246,10 @@ class Original extends StatelessWidget {
           ),
         );
         return InteractiveViewer(
+          key: ValueKey(bounds.biggest),
           minScale: 1,
           maxScale: R.zoom,
-          panEnabled: false,
+          transformationController: zoom,
           child: Align(
             alignment: Alignment.topCenter,
             child: Column(
@@ -243,7 +259,7 @@ class Original extends StatelessWidget {
                 for (final i in rows)
                   SizedBox(
                     height: height,
-                    width: bounds.maxWidth,
+                    width: width,
                     child: Center(
                       child: lines.containsKey(i)
                           ? ArabicLine(
@@ -258,7 +274,7 @@ class Original extends StatelessWidget {
                           : titles.containsKey(i)
                           ? SizedBox(
                               height: height * R.bannerHeight,
-                              width: bounds.maxWidth,
+                              width: width,
                               child: SurahBanner(
                                 number: titles[i]!,
                                 name: chapters.isEmpty
@@ -269,7 +285,7 @@ class Original extends StatelessWidget {
                             )
                           : Basmala(
                               source: invocations[i]!,
-                              width: bounds.maxWidth,
+                              width: width,
                               height: height,
                             ),
                     ),

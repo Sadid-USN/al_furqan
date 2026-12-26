@@ -119,16 +119,18 @@ class VersionDetails extends HookWidget {
     return Center(
       child: TextButton(
         style: TextButton.styleFrom(minimumSize: const Size(R.touch, R.touch)),
-        onPressed: () {
-          if (clock.elapsed > interval) count.value = 0;
-          clock
-            ..reset()
-            ..start();
-          if (++count.value == taps) {
-            count.value = 0;
-            openDiagnostics(context);
-          }
-        },
+        onPressed: context.read<ReaderDiagnostics?>() == null
+            ? null
+            : () {
+                if (clock.elapsed > interval) count.value = 0;
+                clock
+                  ..reset()
+                  ..start();
+                if (++count.value == taps) {
+                  count.value = 0;
+                  openDiagnostics(context);
+                }
+              },
         child: Text(
           info == null
               ? LocaleKeys.title.tr(context: context)
