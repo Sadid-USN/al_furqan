@@ -1,6 +1,9 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization.dart';
+import 'diagnostics.dart';
+import 'diagnostics_view.dart';
 import '../../../core/reader/design.dart';
 import 'paper.dart';
 
@@ -45,6 +48,10 @@ class AboutView extends StatelessWidget {
                     height: R.textHeight,
                   ),
                 ),
+              ],
+              if (context.read<ReaderDiagnostics?>() != null) ...[
+                const SizedBox(height: R.l),
+                const VersionDetails(),
               ],
             ],
           ),

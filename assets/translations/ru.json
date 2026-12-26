@@ -1,4 +1,8 @@
 {
+  "checkServer": "Проверить сервер",
+  "serverOk": "Сервер доступен. Сур в каталоге — {}",
+  "diagnostics": "Диагностика",
+  "appVersion": "Версия {}",
   "appearanceLanguage": "Интерфейс",
   "mushafChoice": "Мединский мусхаф",
   "standardHafs": "Усмани Хафс",

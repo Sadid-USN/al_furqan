@@ -1,4 +1,8 @@
 {
+  "checkServer": "Check server",
+  "serverOk": "Connected · {} surahs",
+  "diagnostics": "Diagnostics",
+  "appVersion": "Version {}",
   "appearanceLanguage": "Interface",
   "mushafChoice": "Madinah Mushaf",
   "standardHafs": "Uthmani Hafs",

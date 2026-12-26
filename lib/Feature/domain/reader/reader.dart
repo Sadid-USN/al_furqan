@@ -164,6 +164,8 @@ abstract interface class ReaderUpdates {
 typedef ListeningVerse = ({String arabic, String translation, String edition});
 
 abstract interface class ReaderRepository {
+  Future<int> checkServer();
+
   int get selectedMushaf;
   Future<void> selectMushaf(int id, int page);
   Future<int> cacheBytes({bool clear = false});

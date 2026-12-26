@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../common/assets.dart';
 import '../../../core/localization.dart';
+import 'diagnostics.dart';
+import 'diagnostics_view.dart';
 import '../../../core/reader/design.dart';
 import '../../domain/reader/reader.dart';
 import 'settings_details.dart';
@@ -188,6 +191,12 @@ class ReaderSettingsPage extends StatelessWidget {
                 error.labelKey.tr(context: context),
                 style: TextStyle(color: colors.error),
                 textAlign: TextAlign.center,
+              ),
+            if (kDebugMode && context.read<ReaderDiagnostics?>() != null)
+              _Panel(
+                icon: Icons.bug_report_outlined,
+                title: LocaleKeys.diagnostics,
+                onTap: () => openDiagnostics(context),
               ),
             _Panel(
               icon: Icons.info_outline_rounded,

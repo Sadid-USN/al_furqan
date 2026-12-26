@@ -187,6 +187,13 @@ class FoundationRepository
     await store.write('qf:origin', _base);
   }
 
+  @override
+  Future<int> checkServer() async {
+    // Explicit diagnostics must exercise HTTPS even when local data is fresh.
+    final chapters = await _parse(await api.get('chapters'), decodeChapters);
+    return chapters.length;
+  }
+
   Future<T> _load<T>(String path, T Function(Json) parse) async {
     final key = 'online:$_base$path';
     final cached = await store.read(key);

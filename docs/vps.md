@@ -42,7 +42,7 @@ docker compose --env-file /etc/al-furqan/site.env -f compose.https.yaml up -d --
 ```sh
 url=https://reader.example.org/reader/production/
 flutter test tool/reader_https_test.dart --dart-define=READER_URL="$url"
-flutter build apk --release --build-number=3 --dart-define=READER_URL="$url"
+flutter build apk --release --dart-define=READER_URL="$url"
 flutter build ios --release --dart-define=READER_URL="$url"
 ```
 

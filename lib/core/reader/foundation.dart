@@ -7,7 +7,10 @@ import 'package:dio/dio.dart';
 import '../../Feature/domain/reader/reader.dart';
 
 class FoundationApi {
-  static const endpoint = String.fromEnvironment('READER_URL');
+  static const endpoint = String.fromEnvironment(
+    'READER_URL',
+    defaultValue: 'https://162.243.53.45/reader/production/',
+  );
   static String base(String url) {
     final uri = Uri.tryParse(url);
     if (uri == null ||

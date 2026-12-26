@@ -20,7 +20,8 @@ class ReaderPlayer implements Recitation {
   final _status = StreamController<Playback>.broadcast();
   late final StreamSubscription<PlayerState> _events;
   late final StreamSubscription<PlayerException> _errors;
-  ReaderPlayer() {
+  ReaderPlayer({Interceptor? logger}) {
+    if (logger != null) _http.interceptors.add(logger);
     _events = _player.playerStateStream.listen((s) {
       _status.add(switch (s.processingState) {
         ProcessingState.completed => Playback.ended,

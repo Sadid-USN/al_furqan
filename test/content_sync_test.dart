@@ -38,6 +38,15 @@ class _Bootstrap extends ContentSync {
 }
 
 void main() {
+  test('reader has a valid HTTPS endpoint without build flags', () {
+    const configured = bool.hasEnvironment('READER_URL');
+    if (!configured) {
+      final url = FoundationApi.base(FoundationApi.endpoint);
+      expect(url, isNotEmpty);
+      expect(Uri.parse(url).path, '/reader/production/');
+    }
+  });
+
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
   late SqliteStore store;
