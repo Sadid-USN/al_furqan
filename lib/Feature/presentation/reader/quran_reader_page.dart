@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,6 +64,15 @@ class ReaderBook extends HookWidget {
 
     final p = context.select((QuranReaderBloc b) => b.state.position);
     final flipping = context.select((QuranReaderBloc b) => b.state.flipping);
+    // Keep transforms local to one face and viewport. Rebuild the pager only
+    // when the gesture switches between reading and magnified navigation.
+    final zoom = useTransformationController(
+      keys: [p.page, p.back, MediaQuery.sizeOf(context)],
+    );
+    final magnified = useListenableSelector(
+      zoom,
+      () => zoom.value.getMaxScaleOnAxis() > 1 + precisionErrorTolerance,
+    );
     final controls = context.select((QuranReaderBloc b) => b.state.panels);
     final pager = usePageController(initialPage: p.page - 1, keepPage: false);
     final motion = !MediaQuery.disableAnimationsOf(context);
@@ -178,7 +188,9 @@ class ReaderBook extends HookWidget {
           IgnorePointer(
             ignoring: flipping,
             child: GestureDetector(
-              onHorizontalDragEnd: restricted ? (_) => preventTurn() : null,
+              onHorizontalDragEnd: restricted && !magnified
+                  ? (_) => preventTurn()
+                  : null,
               child: NotificationListener<ScrollNotification>(
                 onNotification: (note) {
                   if (note is ScrollStartNotification) {
@@ -188,7 +200,7 @@ class ReaderBook extends HookWidget {
                   return false;
                 },
                 child: PageView.builder(
-                  physics: restricted
+                  physics: restricted || magnified
                       ? const NeverScrollableScrollPhysics()
                       : null,
                   controller: pager,
@@ -231,6 +243,7 @@ class ReaderBook extends HookWidget {
                         bloc.add(Flip());
                       },
                       child: PageRotation(
+                        zoom: index + 1 == p.page ? zoom : null,
                         number: index + 1,
                         animation: anim,
                         animate: motion && flipping,
@@ -253,11 +266,13 @@ class PageRotation extends StatelessWidget {
   const PageRotation({
     super.key,
     required this.number,
+    required this.zoom,
     required this.animation,
     required this.animate,
     required this.back,
   });
   final int number;
+  final TransformationController? zoom;
   final Animation<double> animation;
   final bool animate, back;
 
@@ -265,7 +280,7 @@ class PageRotation extends StatelessWidget {
   Widget build(BuildContext context) {
     // Keep layout and shaping out of the animation tick.
     final original = RepaintBoundary(
-      child: ReaderPaper(number: number, back: false),
+      child: ReaderPaper(number: number, back: false, zoom: zoom),
     );
     final reverse = RepaintBoundary(
       child: ReaderPaper(number: number, back: true),

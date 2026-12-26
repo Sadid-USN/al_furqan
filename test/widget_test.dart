@@ -21,6 +21,7 @@ import 'package:al_furqan/core/reader/design.dart';
 import 'package:al_furqan/common/assets.dart';
 import 'package:al_furqan/main.dart';
 import 'package:al_furqan/core/localization.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -755,6 +756,13 @@ void main() {
   testWidgets(
     'English by default, switch to Russian and persist without losing position',
     (t) async {
+      PackageInfo.setMockInitialValues(
+        appName: 'Test',
+        packageName: 'test',
+        version: '1.2.3',
+        buildNumber: '45',
+        buildSignature: '',
+      );
       final repo = Repository()..last = const Position(informed: true, page: 2);
       await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
       await t.pumpAndSettle();
@@ -795,10 +803,15 @@ void main() {
       );
       expect(t.getCenter(cache).dy, lessThan(t.getCenter(about).dy));
       expect(find.textContaining('Quran Foundation API'), findsNothing);
+      final version = find.text('Version 1.2.3 (45)');
+      await t.ensureVisible(version);
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(version).dy, greaterThan(t.getBottomLeft(about).dy));
       await t.ensureVisible(about);
       await t.pumpAndSettle();
       await t.tap(about);
       await t.pumpAndSettle();
+      expect(version, findsNothing);
       expect(find.text('Al-Furqan'), findsOneWidget);
       expect(
         find.textContaining('You can read downloaded editions'),
@@ -1414,6 +1427,88 @@ void main() {
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     );
   }
+  for (final viewport in [const Size(440, 956), const Size(956, 440)]) {
+    testWidgets('pinch, pan, restore and turn the page at $viewport', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = viewport;
+      addTearDown(() {
+        t.view.resetPhysicalSize();
+        t.view.resetDevicePixelRatio();
+      });
+      final repo = Repository()..last = const Position(page: 2, informed: true);
+      await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
+      await t.pumpAndSettle();
+      final viewer = find.byType(InteractiveViewer);
+      final center = t.getCenter(viewer);
+      final line = find.byType(ArabicLine).first;
+      final initial = t.getRect(line);
+
+      Future<void> pinch(double start, double end) async {
+        final left = await t.startGesture(center - Offset(start, 0));
+        final right = await t.startGesture(center + Offset(start, 0));
+        for (var step = 1; step <= 16; step++) {
+          final radius = Offset(start + (end - start) * step / 16, 0);
+          await left.moveTo(center - radius);
+          await right.moveTo(center + radius);
+          await t.pump(const Duration(milliseconds: 32));
+        }
+        await left.up();
+        await right.up();
+        await t.pumpAndSettle();
+      }
+
+      await pinch(40, 140);
+      expect(t.getRect(line).width, greaterThan(initial.width * 1.5));
+      final enlarged = t.getRect(line);
+      await t.dragFrom(center, const Offset(120, 40));
+      await t.pumpAndSettle();
+      expect(t.getRect(line).left, greaterThan(enlarged.left));
+      expect(repo.last.page, 2);
+      await pinch(160, 20);
+      expect(t.getRect(line).width, closeTo(initial.width, .01));
+      expect(t.getRect(line).left, closeTo(initial.left, .01));
+      await t.dragFrom(center, Offset(viewport.width * .75, 0));
+      await t.pumpAndSettle();
+      expect(repo.last.page, 3);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('rotation keeps a centered, proportional Mushaf page', (t) async {
+    t.view.devicePixelRatio = 1;
+    addTearDown(() {
+      t.view.resetPhysicalSize();
+      t.view.resetDevicePixelRatio();
+    });
+    const portrait = Size(440, 956);
+    t.view.physicalSize = portrait;
+    final repo = Repository()..last = const Position(page: 440, informed: true);
+    await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
+    await t.pumpAndSettle();
+    final banner = find.byType(SurahBanner);
+    final original = t.getRect(banner);
+    t.view.physicalSize = portrait.flipped;
+    await t.pumpAndSettle();
+    final area = t.getRect(find.byType(Original));
+    final frame = t.getRect(banner);
+    expect(frame.center.dx, closeTo(area.center.dx, .1));
+    expect(frame.size.aspectRatio, closeTo(original.size.aspectRatio, .1));
+    expect(find.byType(VerseMarker), findsNWidgets(13));
+    for (final line in find.byType(ArabicLine).evaluate()) {
+      final rect = t.getRect(find.byWidget(line.widget));
+      expect(rect.left, greaterThanOrEqualTo(frame.left - .1));
+      expect(rect.right, lessThanOrEqualTo(frame.right + .1));
+      expect(rect.bottom, lessThanOrEqualTo(area.bottom + .1));
+    }
+    t.view.physicalSize = portrait;
+    await t.pumpAndSettle();
+    expect(t.getRect(banner), original);
+    expect(repo.last.page, 440);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets(
     'short pages start high and missing opening text leaves no empty row',
     (t) async {
