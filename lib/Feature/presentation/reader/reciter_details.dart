@@ -66,7 +66,7 @@ class _ReciterDetails extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _voiceName(voice),
+                        context.voiceLabel(voice),
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
@@ -296,7 +296,7 @@ class _Confirmation extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: R.s),
-            Text(recordingName(voice), textAlign: TextAlign.center),
+            Text(recordingName(context, voice), textAlign: TextAlign.center),
             const SizedBox(height: R.l),
             _Capacity(space),
             SwitchListTile.adaptive(

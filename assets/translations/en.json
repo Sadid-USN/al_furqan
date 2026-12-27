@@ -1,4 +1,11 @@
 {
+  "verseByVerse": "Verse-by-verse translation",
+  "returnToMushaf": "Return to Mushaf",
+  "supportPage": "Support",
+  "offlinePolicy": "Read privacy policy offline",
+  "browserUnavailable": "Could not open the browser. Copy the link below.",
+  "privacyPolicy": "Privacy Policy",
+  "privacyBody": "Sadid Idibekov provides Al-Furqan for reading and listening to the Quran. No account is required. This version has no ads, analytics SDK or cross-app tracking.\n\nYour reading position, preferences, selected editions and downloads stay in app storage. Catalog searches run on your device. You can remove saved audio in Settings, clear temporary responses, or delete the app and its data to remove local copies. Device backups are managed separately by your operating system.\n\nWhen you request or update content, our server hosted by DigitalOcean receives your IP address, the requested resource and, for updates, a synchronization checkpoint. We use these to deliver content and prevent abuse. Rate limits use temporary network counters in memory, normally removed within 150 seconds of inactivity. We do not create a reading profile on the server.\n\nThe server requests content from Quran Foundation. For playback and downloads your device contacts audio providers directly. They receive your IP address and the requested recording. The hosting and audio providers may process technical logs under their own retention policies.\n\nDiagnostic summaries are kept in memory during the session. The app does not automatically send them to the developer. Sharing a verse sends the card to the destination you choose. That service handles the shared copy under its own policies.\n\nFor privacy questions or deletion requests, contact Sadid Idibekov at ulamuyaman@gmail.com. If you email support, we use the information you send to handle your request.",
   "checkServer": "Check server",
   "serverOk": "Connected · {} surahs",
   "diagnostics": "Diagnostics",
@@ -198,6 +205,7 @@
     "urdu": "Urdu",
     "uzbek": "Uzbek",
     "vietnamese": "Vietnamese",
+    "yau": "Yao",
     "yoruba": "Yoruba"
   },
   "aboutApp": "About the app",

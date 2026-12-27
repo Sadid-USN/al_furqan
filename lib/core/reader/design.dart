@@ -30,6 +30,7 @@ abstract final class R {
   // Optical offsets in em for the bundled Amiri Quran font.
   static const verseLift = .2, maxLineRatio = .12, maxPageInset = .09;
   static const heading = 12.0, quarterStroke = .65, quarterInset = 1.5;
+  static const parallelArabic = 28.0;
   static const tajweedEmblem = 24.0;
   static const folio = 14.0,
       markDiameter = .66,

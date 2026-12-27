@@ -25,6 +25,7 @@ services:
       - "${READER_HTTP_BIND:-80}:80"
       - "${READER_HTTPS_BIND:-443}:443"
     volumes:
+      - ../docs/release/site:/srv/site:ro
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${READER_GATEWAY_FILE:-/etc/al-furqan/gateway.caddy}:/etc/caddy/gateway.caddy:ro
       - certificates:/data

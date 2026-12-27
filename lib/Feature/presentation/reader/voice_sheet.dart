@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/reader/design.dart';
 import '../../../core/localization.dart';
 import '../../domain/reader/reader.dart';
+import 'voice_names.dart';
 import 'reader_bloc.dart';
 import 'reader_search_sheet.dart';
 
@@ -18,7 +19,12 @@ class VoiceSheet extends StatelessWidget {
     for (final voice in state.voices) {
       final style = voice.style;
       final label = voiceStyle(style);
-      final keywords = [voice.name, ?style, ?label].join(' ').toLowerCase();
+      final keywords = [
+        voice.name,
+        context.voiceLabel(voice),
+        ?style,
+        ?label,
+      ].join(' ').toLowerCase();
       if (!terms.every(keywords.contains)) continue;
       rows.add(
         VoiceRow(
@@ -71,7 +77,7 @@ class VoiceRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  voice.name,
+                  context.voiceLabel(voice),
                   style: text.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: selected ? colors.primary : colors.onSurface,

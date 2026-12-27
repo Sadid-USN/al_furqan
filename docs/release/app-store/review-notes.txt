@@ -1,0 +1,12 @@
+Al-Furqan 1.0.0 (25)
+Bundle ID: app.alfurqan.reader
+
+No sign-in, review account, subscription or purchase is required. Please use an internet connection for initial setup and let the six-step download finish. The first launch prepares the Mushaf for offline reading.
+
+Tap once on the page to show the controls. Tap the surah name to navigate, or use the gear to change the language, Mushaf or Tajweed colors.
+
+Double-tap a page to choose and download a translation or tafsir. Double-tap again to return. For verse-by-verse reading, use the translation icon next to Settings.
+
+Select a reciter in the player to listen. Press and hold a verse to play from there or share a verse card. Downloaded recordings can be managed in Settings > Reciters.
+
+The support and privacy links are in Settings > About the app. Quranic content is provided by Quran Foundation via the app's HTTPS backend.

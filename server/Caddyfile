@@ -2,6 +2,15 @@
 	admin off
 	default_sni {$READER_HOST}
 	persist_config off
+	servers {
+		max_header_size 16KB
+		timeouts {
+			read_header 10s
+			read_body 10s
+			write 120s
+			idle 30s
+		}
+	}
 }
 
 (public_ip) {
@@ -19,6 +28,23 @@
 
 {$READER_HOST} {
 	import {$READER_TLS:automatic}
+	@pages {
+		method GET HEAD
+		path /privacy /support
+	}
+	handle @pages {
+		root * /srv/site
+		header {
+			Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+		}
+		rewrite /privacy /privacy.html
+		rewrite /support /index.html
+		file_server {
+			disable_canonical_uris
+		}
+	}
 	@approved {
 		remote_ip {$READER_CLIENTS}
 		method GET
@@ -31,6 +57,7 @@
 		}
 		reverse_proxy reader:8080 {
 			header_up -*
+			header_up X-Reader-IP {remote_host}
 			header_up X-Sync-Checkpoint {http.request.header.X-Sync-Checkpoint}
 			import /etc/caddy/gateway.caddy
 			transport http {

@@ -17,9 +17,8 @@ class EditionSheet extends HookWidget {
     final bloc = context.read<QuranReaderBloc>();
     final s = context.watch<QuranReaderBloc>().state;
     final input = useTextEditingController();
-    final preferred = context.locale == AppLocales.russian
-        ? LocaleKeys.language_russian.tr()
-        : LocaleKeys.language_english.tr();
+    final preferred = AppLocales.languageKey(context.locale)
+        .tr(context: context);
     final groups = <String, List<Edition>>{};
     final query = s.query.split(RegExp(r'\s+'));
     final untranslated = <String>{};
@@ -325,10 +324,7 @@ class EditionRow extends StatelessWidget {
                         : LocaleKeys.choose)
                     .tr(context: context),
           ),
-          onTap: () {
-            context.read<QuranReaderBloc>().add(SelectEdition(edition));
-            Navigator.pop(context);
-          },
+          onTap: () => Navigator.pop(context, edition),
         ),
       ),
     );

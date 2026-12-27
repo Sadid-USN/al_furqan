@@ -65,7 +65,7 @@ class ReaderSettingsPage extends StatelessWidget {
           children: [
             _Panel(
               icon: Icons.translate_rounded,
-              title: languageKey(context.locale),
+              title: AppLocales.languageKey(context.locale),
               onTap: () =>
                   SettingsDetails.open(context, SettingsSection.language),
             ),

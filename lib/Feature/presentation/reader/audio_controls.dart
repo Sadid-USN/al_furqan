@@ -88,8 +88,9 @@ class AudioControls extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              voice?.name ??
-                                  LocaleKeys.chooseVoice.tr(context: context),
+                              voice != null
+                                  ? context.voiceLabel(voice)
+                                  : LocaleKeys.chooseVoice.tr(context: context),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.titleSmall

@@ -1,0 +1,39 @@
+Name
+Al-Furqan
+
+Subtitle
+Read and listen to the Quran
+
+Promotional Text
+Double-tap a page to read a translation or tafsir. Switch to verse-by-verse mode to read the Arabic and translation together.
+
+Description
+Read the Quran one page at a time in the 604-page Madinah Mushaf. When you return, Al-Furqan opens where you left off.
+
+Read at your own pace
+• Find a surah by name or number, or jump to a page.
+• Choose a light or dark theme and zoom with two fingers.
+• Turn on Tajweed colors to see recitation rules in the Arabic text.
+
+Explore the meaning
+• Double-tap to turn the page over and see the translation or tafsir for that page.
+• Tap the translation icon to read each ayah with its translation underneath.
+• Choose a translation independently of your interface language.
+
+Listen and follow along
+• Choose a reciter and follow the highlighted ayah.
+• Press and hold an ayah to listen to it on its own or start recitation from there.
+• Adjust the playback speed or repeat an ayah.
+
+Connect to the internet for the first download. You can then read the prepared Mushaf offline. Download translations, tafsir and recitations in advance to use them offline.
+
+No account is required. Quranic content and recitations are provided by Quran Foundation.
+
+Keywords
+mushaf,tafsir,tajweed,surah,ayah,translation,recitation,offline,islam,arabic,hafs,koran
+
+Support URL
+https://162.243.53.45/support
+
+Privacy Policy URL
+https://162.243.53.45/privacy

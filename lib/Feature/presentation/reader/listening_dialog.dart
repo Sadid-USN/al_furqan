@@ -48,7 +48,7 @@ class ListeningDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final locale = context.locale.languageCode;
+    final locale = context.locale == AppLocales.russian ? 'ru' : 'en';
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     return Dialog(

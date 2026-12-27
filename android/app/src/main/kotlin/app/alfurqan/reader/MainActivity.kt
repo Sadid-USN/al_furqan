@@ -1,4 +1,4 @@
-package com.example.al_furqan
+package app.alfurqan.reader
 
 import android.os.StatFs
 import io.flutter.embedding.android.FlutterActivity

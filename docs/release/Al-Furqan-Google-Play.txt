@@ -1,0 +1,28 @@
+[en-US]
+App name: Al-Furqan
+Short description: Read the Quran, listen to reciters and double-tap a page for translation.
+Full description:
+Read the Arabic text on one side of the page and a translation or tafsir on the other. Double-tap to switch sides without losing your place.
+
+- Find a surah by name or number.
+- Press and hold an ayah to start listening from that verse.
+- Choose a reciter, adjust playback speed and follow the highlighted ayah.
+- Turn on Tajweed colors or pinch to zoom.
+- Download editions and recitations for offline use.
+
+An internet connection is required for the first download. No account is required. The interface is available in English and Russian. Content is provided by Quran Foundation.
+
+
+[ru-RU]
+App name: Al-Furqan
+Short description: Читайте Коран, слушайте чтецов и открывайте перевод двойным касанием.
+Full description:
+На одной стороне страницы — арабский текст Корана, на другой — перевод смысла или тафсир. Дважды коснитесь страницы, чтобы сменить сторону, сохранив место чтения.
+
+- Найдите суру по названию или номеру.
+- Удерживайте аят, чтобы начать прослушивание с него.
+- Выберите чтеца, настройте скорость и следите за подсветкой аята.
+- Включите цветовую разметку таджвида или увеличьте страницу двумя пальцами.
+- Скачайте нужные издания и аудио для использования без интернета.
+
+Для первой загрузки нужен интернет. Регистрация не требуется. Интерфейс доступен на русском и английском. Материалы предоставлены Quran Foundation.

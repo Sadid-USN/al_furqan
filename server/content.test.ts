@@ -307,3 +307,14 @@ test("listening reminder only returns the requested verse and matching edition",
   );
   await assert.rejects(reader(get, "reminder/en/other"), Problem);
 });
+
+test("Localized voice catalog limits language codes and forwards language", async () => {
+  const recitations = [{ id: 1, reciter_name: "Demo" }];
+  const get = async (path: string) => {
+    assert.equal(path, "resources/recitations?language=ru");
+    return { recitations };
+  };
+  assert.deepEqual(await reader(get, "recitations/ru"), { recitations });
+  await assert.rejects(reader(get, "recitations/zzz"), { status: 404 });
+  await assert.rejects(reader(get, "recitations/ru?x"), { status: 404 });
+});

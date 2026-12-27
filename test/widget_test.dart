@@ -103,6 +103,50 @@ class LocalVerseBooks extends OfflineBooks {
       throw StateError('Preview must not fetch an edition');
 }
 
+class VerseDownloads extends Repository {
+  static const translation = (
+    name: 'Demo',
+    id: '1',
+    language: 'english',
+    tafsir: false,
+  );
+  final saved = <Edition>[];
+  int catalogCalls = 0;
+  int downloads = 0;
+  bool fail = false;
+  @override
+  Future<List<Edition>> editions(bool tafsir) async {
+    catalogCalls++;
+    return [tafsir ? sample : translation];
+  }
+
+  @override
+  Future<List<Edition>> downloadedEditions(bool tafsir) async =>
+      saved.where((e) => e.tafsir == tafsir).toList();
+  @override
+  Future<String?> downloadedNote(
+    Chapter chapter,
+    Verse ref,
+    Edition edition,
+  ) async => saved.contains(edition) ? '${edition.name} ${ref.key}' : null;
+  @override
+  Future<Map<Verse, String>> notes(int chapter, Edition edition) async {
+    downloads++;
+    if (fail) throw Failure.offline;
+    saved.add(edition);
+    return {
+      for (var i = 1; i <= 7; i++)
+        (surah: chapter, ayah: i): '${edition.name} $chapter:$i',
+    };
+  }
+}
+
+class LocalizedRepository extends Repository implements VoiceNames {
+  @override
+  Future<Map<int, String>> voiceNames(String language) async =>
+      language == 'ru' ? {2: 'Пример'} : {};
+}
+
 class Repository extends Fake implements ReaderRepository {
   @override
   int selectedMushaf = Mushaf.defaultId;
@@ -369,6 +413,25 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     EasyLocalization.logger.enableBuildModes = [];
     await EasyLocalization.ensureInitialized();
+  });
+  testWidgets('first launch uses the preferred supported device language', (
+    t,
+  ) async {
+    addTearDown(t.platformDispatcher.clearLocalesTestValue);
+    for (final (preferences, expected) in [
+      ([const Locale('ru', 'RU')], 'ru'),
+      ([const Locale('en', 'US')], 'en'),
+      ([const Locale('xx'), const Locale('tg', 'TJ')], 'tg'),
+      ([const Locale('xx')], 'en'),
+    ]) {
+      t.platformDispatcher.localesTestValue = preferences;
+      await t.pumpWidget(
+        MyApp(repository: Repository(), createPlayer: Player.new),
+      );
+      await t.pumpAndSettle();
+      expect(t.element(find.byType(ReaderBook)).locale, Locale(expected));
+      await t.pumpWidget(const SizedBox.shrink());
+    }
   });
   test('incomplete tajweed falls back to the entire original page', () {
     final data = envelope(fixture(1));
@@ -818,6 +881,17 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Quran Foundation API'), findsOneWidget);
+      expect(find.text('Privacy Policy'), findsOneWidget);
+      expect(find.text('Support'), findsOneWidget);
+      final privacy = find.text('Read privacy policy offline');
+      await t.ensureVisible(privacy);
+      await t.pumpAndSettle();
+      await t.tap(privacy);
+      await t.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(SelectableText), findsOneWidget);
+      await t.tap(find.text('Close'));
+      await t.pumpAndSettle();
       await t.pageBack();
       await t.pumpAndSettle();
       expect(find.text('Cache cleared'), findsOneWidget);
@@ -838,8 +912,41 @@ void main() {
       await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
       await t.pumpAndSettle();
       expect(find.text('Demo 2'), findsOneWidget);
+      expect(t.element(find.byType(ReaderBook)).locale, AppLocales.russian);
     },
   );
+  testWidgets('search by native name, switch to RTL and preserve page order', (
+    t,
+  ) async {
+    PackageInfo.setMockInitialValues(
+      appName: 'Test',
+      packageName: 'test',
+      version: '1',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+    final repo = Repository()..last = const Position(informed: true, page: 2);
+    await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(300, 260));
+    await t.pump(const Duration(milliseconds: 450));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Settings'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('English'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'العربية');
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(ListTile, 'العربية'));
+    await t.pumpAndSettle();
+    expect(find.text('الإعدادات'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(repo.last.page, 2);
+    await t.drag(find.byType(PageView), const Offset(650, 0));
+    await t.pumpAndSettle();
+    expect(repo.last.page, 3);
+  });
   test('voice metadata preserves recording IDs and nullable styles', () {
     final voices = decodeVoices({
       'recitations': [
@@ -863,6 +970,30 @@ void main() {
     (saved['voice'] as Map).remove('style');
     expect(SavedReader.fromJson(saved).voice?.id, 1);
     expect(SavedReader.fromJson(saved).voice?.style, isNull);
+  });
+  testWidgets('reciter search accepts localized and original names', (t) async {
+    final repo = LocalizedRepository();
+    await t.pumpWidget(
+      MyApp(
+        startLocale: AppLocales.russian,
+        repository: repo,
+        createPlayer: Player.new,
+      ),
+    );
+    await t.pumpAndSettle();
+    unawaited(showChoices(t.element(find.byType(ReaderBook)), Menu.voice));
+    await t.pumpAndSettle();
+    expect(find.text('Demo'), findsOneWidget);
+    for (final query in ['test мудж', 'пример']) {
+      await t.enterText(find.byType(TextField), query);
+      await t.pumpAndSettle();
+      expect(find.text('Пример'), findsOneWidget);
+      expect(find.text('Demo'), findsNothing);
+    }
+    await t.tap(find.text('Пример'));
+    await t.pumpAndSettle();
+    expect(repo.last.voice?.id, 2);
+    expect(repo.last.voice?.name, 'Test');
   });
   testWidgets('voice search distinguishes two styles with the same name', (
     t,
@@ -1194,6 +1325,120 @@ void main() {
     );
   }
   testWidgets(
+    'parallel reading scrolls through the page and restores the same Mushaf page',
+    (t) async {
+      final repo = VerseDownloads();
+      await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
+      await t.pumpAndSettle();
+      Future<void> toggle(String label) async {
+        await t.tapAt(const Offset(300, 260));
+        await t.pump(const Duration(milliseconds: 450));
+        await t.pumpAndSettle();
+        expect(
+          t.getCenter(find.byTooltip(label)).dx,
+          lessThan(t.getCenter(find.byTooltip('Settings')).dx),
+        );
+        final button = t.widget<IconButton>(
+          find.widgetWithIcon(IconButton, Icons.translate_rounded),
+        );
+        expect(button.style?.backgroundColor, isNull);
+        await t.tap(find.byTooltip(label));
+        await t.pumpAndSettle();
+      }
+
+      await toggle('Verse-by-verse translation');
+      await t.tap(find.text('Demo'));
+      await t.pumpAndSettle();
+      expect(find.text('Demo 1:1'), findsOneWidget);
+      expect(find.text('TEST1 TEST2 TEST3', findRichText: true), findsWidgets);
+      await t.drag(find.byType(CustomScrollView), const Offset(0, -1000));
+      await t.pumpAndSettle();
+      expect(find.text('Demo 1:7').hitTestable(), findsOneWidget);
+      final last = find.text('Demo 1:7');
+      final before = t.getTopLeft(last);
+      final downloads = repo.downloads;
+      Future<void> flip() async {
+        const point = Offset(300, 350);
+        await t.tapAt(point);
+        await t.pump(const Duration(milliseconds: 70));
+        await t.tapAt(point);
+        await t.pumpAndSettle();
+      }
+
+      await flip();
+      expect(repo.last.back, isTrue);
+      expect(t.widget<ReversePage>(find.byType(ReversePage)).parallel, isFalse);
+      await flip();
+      expect(repo.last.back, isFalse);
+      expect(t.widget<ReversePage>(find.byType(ReversePage)).parallel, isTrue);
+      expect(t.getTopLeft(last), before);
+      expect(repo.downloads, downloads);
+      await toggle('Return to Mushaf');
+      expect(find.byType(VerseMarker), findsNWidgets(7));
+      expect(repo.last.page, 1);
+      expect(repo.last.back, isFalse);
+      await toggle('Verse-by-verse translation');
+      expect(find.text('Demo 1:1'), findsOneWidget);
+      expect(repo.catalogCalls, 1);
+      await t.drag(find.byType(PageView), const Offset(650, 0));
+      await t.pumpAndSettle();
+      expect(find.text('Demo 2:1'), findsOneWidget);
+      expect(find.text('Demo 1:1'), findsNothing);
+      await toggle('Return to Mushaf');
+      expect(repo.last.page, 2);
+    },
+  );
+  testWidgets('verse tafsir offers download and reopens from local storage', (
+    t,
+  ) async {
+    final repo = VerseDownloads();
+    await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
+    await t.pumpAndSettle();
+    Future<void> tap(Finder finder) async {
+      await t.tap(finder);
+      await t.pumpAndSettle();
+    }
+
+    for (final verse in [3, 4]) {
+      await t.longPress(find.byType(VerseMarker).at(verse - 1));
+      await t.pumpAndSettle();
+      await tap(find.byTooltip('Tafsir'));
+      if (verse == 3) await tap(find.text('Test'));
+      expect(find.text('Test 1:$verse'), findsOneWidget);
+      expect(find.byType(VerseNote), findsOneWidget);
+      await tap(find.byTooltip('Close').last);
+      await tap(find.byTooltip('Close'));
+    }
+    expect(repo.catalogCalls, 1);
+    expect(repo.downloads, 1);
+    expect(repo.last.back, isFalse);
+    expect(repo.last.edition, isNull);
+  });
+  testWidgets(
+    'verse download cancellation and offline retry preserve selection',
+    (t) async {
+      final repo = VerseDownloads()..fail = true;
+      await t.pumpWidget(MyApp(repository: repo, createPlayer: Player.new));
+      await t.pumpAndSettle();
+      await t.longPress(find.byType(VerseMarker).at(2));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Tafsir'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Close').last);
+      await t.pumpAndSettle();
+      expect(repo.downloads, 0);
+      await t.tap(find.byTooltip('Tafsir'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Test'));
+      await t.pumpAndSettle();
+      repo.fail = false;
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+      expect(find.text('Test 1:3'), findsOneWidget);
+      expect(repo.downloads, 2);
+    },
+  );
+  testWidgets(
     'verse tools show only matching local notes without changing the page',
     (t) async {
       final repo = LocalVerseBooks();
@@ -1201,17 +1446,12 @@ void main() {
       await t.pumpAndSettle();
       await t.longPress(find.byType(VerseMarker).at(2));
       await t.pumpAndSettle();
-      for (final (label, edition) in [
-        ('Translation', 'Demo'),
-        ('Tafsir', 'Test'),
-      ]) {
-        await t.tap(find.byTooltip(label));
-        await t.pumpAndSettle();
-        expect(find.text('$edition 1:3'), findsOneWidget);
-        expect(find.byType(VerseNote), findsOneWidget);
-        await t.tap(find.byTooltip('Close').last);
-        await t.pumpAndSettle();
-      }
+      await t.tap(find.byTooltip('Tafsir'));
+      await t.pumpAndSettle();
+      expect(find.text('Test 1:3'), findsOneWidget);
+      expect(find.byType(VerseNote), findsOneWidget);
+      await t.tap(find.byTooltip('Close').last);
+      await t.pumpAndSettle();
       await t.tap(find.byTooltip('Close'));
       await t.pumpAndSettle();
       expect(repo.last.back, isFalse);
@@ -1219,7 +1459,7 @@ void main() {
       await t.longPress(find.byType(VerseMarker).first);
       await t.pumpAndSettle();
       expect(find.byTooltip('Translation'), findsNothing);
-      expect(find.byTooltip('Tafsir'), findsNothing);
+      expect(find.byTooltip('Tafsir'), findsOneWidget);
       expect(
         t.getTopLeft(find.byTooltip('Play from this verse')).dy,
         greaterThan(t.getBottomLeft(find.byType(VerseMarker).first).dy),

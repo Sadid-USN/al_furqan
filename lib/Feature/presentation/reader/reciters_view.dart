@@ -5,6 +5,7 @@ import '../../../core/localization.dart';
 import '../../../core/reader/design.dart';
 import '../../domain/reader/audio.dart';
 import '../../domain/reader/reader.dart';
+import 'voice_names.dart';
 import 'audio_bloc.dart';
 import 'audio_downloads.dart';
 import 'download_bloc.dart';
@@ -66,6 +67,7 @@ class _Catalog extends StatelessWidget {
     final shown = voices.where((v) {
       final haystack = [
         v.name,
+        context.voiceLabel(v),
         ?v.style,
         ?voiceStyle(v.style),
       ].join(' ').toLowerCase();
@@ -88,7 +90,7 @@ class _Catalog extends StatelessWidget {
         final info = [?style, if (bytes != null && bytes > 0) _size(c, bytes)];
         return ListTile(
           title: Text(
-            _voiceName(voice),
+            context.voiceLabel(voice),
             style: Theme.of(c).textTheme.titleSmall,
           ),
           subtitle: info.isEmpty ? null : Text(info.join(' · ')),
@@ -119,9 +121,6 @@ class _Catalog extends StatelessWidget {
     );
   }
 }
-
-String _voiceName(Voice v) =>
-    v.name.isEmpty ? '${LocaleKeys.voice.tr()} ${v.id}' : v.name;
 
 class _Sample extends StatelessWidget {
   const _Sample(this.voice);

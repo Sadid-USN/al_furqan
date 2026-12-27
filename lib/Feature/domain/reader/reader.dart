@@ -74,6 +74,11 @@ typedef Chapter = ({
   int last,
 });
 typedef Edition = ({String id, String name, String language, bool tafsir});
+
+abstract interface class VoiceNames {
+  Future<Map<int, String>> voiceNames(String language);
+}
+
 typedef Voice = ({int id, String name, String? style});
 typedef Entry = ({Verse ref, String text, bool continues});
 typedef WordTime = ({int position, int start, int end});
@@ -207,7 +212,10 @@ class ReadPage {
 
 extension VerseReading on ReadPage {
   // Resolve page continuations before exporting. Never share a fragment.
-  Future<String> completeVerse(Leaf page, Verse ref) async {
+  Future<String> completeVerse(Leaf page, Verse ref) async =>
+      (await completeWords(page, ref)).map((w) => w.text).join(' ');
+
+  Future<List<Word>> completeWords(Leaf page, Verse ref) async {
     final words = page.words.where((w) => w.ref == ref).toList();
     if (words.isEmpty) throw Failure.unavailable;
     Future<List<Word>> part(int number) async {
@@ -242,6 +250,6 @@ extension VerseReading on ReadPage {
         throw Failure.invalid;
       }
     }
-    return words.take(words.length - 1).map((w) => w.text).join(' ');
+    return List.unmodifiable(words.take(words.length - 1));
   }
 }

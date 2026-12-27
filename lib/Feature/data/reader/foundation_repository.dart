@@ -12,7 +12,7 @@ Future<T> _parse<T>(String raw, T Function(Json) parse) =>
     Isolate.run(() => checked(() => parse(envelope(jsonDecode(raw)))));
 
 class FoundationRepository
-    implements ReaderRepository, ReaderUpdates, ReaderPreparation {
+    implements ReaderRepository, VoiceNames, ReaderUpdates, ReaderPreparation {
   @override
   Stream<Preparation?> get preparation =>
       sync?.progress
@@ -267,6 +267,10 @@ class FoundationRepository
     }
     return list;
   }
+
+  @override
+  Future<Map<int, String>> voiceNames(String language) =>
+      _load('recitations/$language', decodeVoiceNames);
 
   @override
   Future<List<Voice>> voices(Verse ref) => _load('recitations', decodeVoices);

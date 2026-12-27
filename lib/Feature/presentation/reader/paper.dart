@@ -32,6 +32,7 @@ class ReaderPaper extends StatelessWidget {
   Widget build(BuildContext context) {
     final leaf = context.select((QuranReaderBloc b) => b.state.pages[number]);
     final error = context.select((QuranReaderBloc b) => b.state.errors[number]);
+    final parallel = context.select((QuranReaderBloc b) => b.state.parallel);
     final paper = context.paper;
     final folio = TextStyle(
       fontSize: R.folio,
@@ -55,7 +56,13 @@ class ReaderPaper extends StatelessWidget {
                   ? ReversePage(leaf: leaf, key: ValueKey(number))
                   : BlocProvider(
                       create: (_) => VerseSelectionBloc(),
-                      child: Original(leaf: leaf, zoom: zoom),
+                      child: parallel
+                          ? ReversePage(
+                              leaf: leaf,
+                              parallel: true,
+                              key: ValueKey(number),
+                            )
+                          : Original(leaf: leaf, zoom: zoom),
                     ),
             ),
             Row(
@@ -173,6 +180,26 @@ class _Quarter extends CustomPainter {
   bool shouldRepaint(_Quarter old) => quarter != old.quarter || ink != old.ink;
 }
 
+Map<Word, TextSpan> _tajweedSpans(
+  BuildContext context,
+  Leaf leaf,
+  bool enabled,
+) => <Word, TextSpan>{
+  if (enabled)
+    for (final entry in leaf.tajweed.entries)
+      entry.key: TextSpan(
+        children: [
+          for (final run in entry.value)
+            TextSpan(
+              text: run.text,
+              style: run.rule == null
+                  ? null
+                  : TextStyle(color: context.tajweedInk(run.rule!)),
+            ),
+        ],
+      ),
+};
+
 class Original extends StatelessWidget {
   const Original({super.key, required this.leaf, required this.zoom});
   final TransformationController? zoom;
@@ -183,21 +210,7 @@ class Original extends StatelessWidget {
     final enabled = context.select(
       (QuranReaderBloc b) => b.state.position.tajweed,
     );
-    final spans = <Word, TextSpan>{
-      if (enabled)
-        for (final entry in leaf.tajweed.entries)
-          entry.key: TextSpan(
-            children: [
-              for (final run in entry.value)
-                TextSpan(
-                  text: run.text,
-                  style: run.rule == null
-                      ? null
-                      : TextStyle(color: context.tajweedInk(run.rule!)),
-                ),
-            ],
-          ),
-    };
+    final spans = _tajweedSpans(context, leaf, enabled);
     final font = leaf.mushaf == Mushaf.kfgqpc
         ? ReaderAssets.hafs
         : ReaderAssets.font;
@@ -568,7 +581,8 @@ class LoadStatus extends StatelessWidget {
 }
 
 class ReversePage extends StatelessWidget {
-  const ReversePage({super.key, required this.leaf});
+  const ReversePage({super.key, required this.leaf, this.parallel = false});
+  final bool parallel;
   final Leaf leaf;
 
   @override
@@ -577,6 +591,11 @@ class ReversePage extends StatelessWidget {
     if (state.position.page != leaf.number) return const SizedBox.shrink();
     final edition = state.position.edition;
     final entries = state.entries;
+    final spans = _tajweedSpans(
+      context,
+      leaf,
+      parallel && state.position.tajweed,
+    );
     final type = edition?.tafsir == true ? Menu.tafsir : Menu.translation;
     final names = state.chapters.isEmpty
         ? ''
@@ -589,7 +608,7 @@ class ReversePage extends StatelessWidget {
       children: [
         Expanded(
           child: CustomScrollView(
-            key: ValueKey(edition),
+            key: parallel ? PageStorageKey(edition) : ValueKey(edition),
             slivers: [
               if (edition == null)
                 SliverLayoutBuilder(
@@ -608,39 +627,43 @@ class ReversePage extends StatelessWidget {
                     padding: const EdgeInsets.all(R.s),
                     child: Column(
                       children: [
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: R.s,
-                          children: [
-                            for (final menu in [Menu.translation, Menu.tafsir])
-                              ChoiceChip(
-                                label: Text(
-                                  (menu == Menu.translation
-                                          ? LocaleKeys.translationTab
-                                          : LocaleKeys.tafsir)
-                                      .tr(context: context),
+                        if (!parallel)
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: R.s,
+                            children: [
+                              for (final menu in [
+                                Menu.translation,
+                                Menu.tafsir,
+                              ])
+                                ChoiceChip(
+                                  label: Text(
+                                    (menu == Menu.translation
+                                            ? LocaleKeys.translationTab
+                                            : LocaleKeys.tafsir)
+                                        .tr(context: context),
+                                  ),
+                                  selected: type == menu,
+                                  showCheckmark: false,
+                                  selectedColor: context.colors.primary,
+                                  backgroundColor: context.colors.surface,
+                                  labelStyle: TextStyle(
+                                    color: type == menu
+                                        ? context.colors.onPrimary
+                                        : context.colors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                  side: BorderSide(
+                                    color: type == menu
+                                        ? context.colors.primary
+                                        : context.colors.outline,
+                                  ),
+                                  onSelected: (_) => showChoices(context, menu),
                                 ),
-                                selected: type == menu,
-                                showCheckmark: false,
-                                selectedColor: context.colors.primary,
-                                backgroundColor: context.colors.surface,
-                                labelStyle: TextStyle(
-                                  color: type == menu
-                                      ? context.colors.onPrimary
-                                      : context.colors.primary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                shape: const StadiumBorder(),
-                                side: BorderSide(
-                                  color: type == menu
-                                      ? context.colors.primary
-                                      : context.colors.outline,
-                                ),
-                                onSelected: (_) => showChoices(context, menu),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: R.m),
+                            ],
+                          ),
+                        if (!parallel) const SizedBox(height: R.m),
                         Material(
                           color: context.colors.primary.withValues(alpha: .07),
                           borderRadius: BorderRadius.circular(R.l),
@@ -713,6 +736,29 @@ class ReversePage extends StatelessWidget {
                                 ],
                               ),
                             ),
+                          if (parallel) ...[
+                            if (!section)
+                              Divider(color: context.colors.outline),
+                            if (item.ref.ayah == 1)
+                              for (final title in leaf.titles.entries)
+                                if (title.value == item.ref.surah)
+                                  if (leaf.openings[title.key + 1]
+                                      case final opening?)
+                                    LayoutBuilder(
+                                      builder: (_, box) => Center(
+                                        child: Basmala(
+                                          source: opening,
+                                          width: box.maxWidth,
+                                          height: R.playSize,
+                                        ),
+                                      ),
+                                    ),
+                            _ParallelArabic(
+                              words: state.arabic[item.ref]!,
+                              mushaf: leaf.mushaf,
+                              spans: spans,
+                            ),
+                          ],
                           VerseNote(item: item),
                         ],
                       );
@@ -722,12 +768,72 @@ class ReversePage extends StatelessWidget {
             ],
           ),
         ),
-        TextButton.icon(
-          onPressed: () => context.read<QuranReaderBloc>().add(Flip()),
-          icon: const Icon(Icons.menu_book_outlined),
-          label: Text(LocaleKeys.original.tr(context: context)),
-        ),
+        if (!parallel)
+          TextButton.icon(
+            onPressed: () => context.read<QuranReaderBloc>().add(Flip()),
+            icon: const Icon(Icons.menu_book_outlined),
+            label: Text(LocaleKeys.original.tr(context: context)),
+          ),
       ],
+    );
+  }
+}
+
+class _ParallelArabic extends StatelessWidget {
+  const _ParallelArabic({
+    required this.words,
+    required this.mushaf,
+    required this.spans,
+  });
+  final List<Word> words;
+  final int mushaf;
+  final Map<Word, TextSpan> spans;
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = words.first.ref;
+    final selected = context.watch<VerseSelectionBloc>().state;
+    final active = context.select((QuranAudioBloc b) => b.state.active == ref);
+    return GestureDetector(
+      onLongPress: () {
+        final box = context.findRenderObject()! as RenderBox;
+        VerseSelectionDialog.open(
+          context,
+          ref,
+          box.localToGlobal(Offset.zero) & box.size,
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(R.s),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(R.m),
+          color: (selected == null ? active : selected == ref)
+              ? context.paper.highlight
+              : null,
+        ),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              for (final (i, word) in words.indexed) ...[
+                if (i > 0) const TextSpan(text: ' '),
+                spans[word] ?? TextSpan(text: word.text),
+              ],
+            ],
+          ),
+          textDirection: TextDirection.rtl,
+          style: TextStyle(
+            inherit: false,
+            fontFamily: mushaf == Mushaf.kfgqpc
+                ? ReaderAssets.hafs
+                : ReaderAssets.font,
+            fontSize: R.parallelArabic,
+            fontWeight: FontWeight.normal,
+            height: R.lineHeight,
+            color: context.paper.ink,
+          ),
+        ),
+      ),
     );
   }
 }

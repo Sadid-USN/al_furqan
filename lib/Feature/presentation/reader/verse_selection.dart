@@ -6,7 +6,7 @@ import '../../../core/reader/design.dart';
 import '../../domain/reader/reader.dart';
 import 'controls.dart';
 import 'failure_label.dart';
-import 'paper.dart' show VerseNote;
+import 'paper.dart' show LoadStatus, VerseNote;
 import 'verse_notes_bloc.dart';
 import 'verse_share.dart';
 import 'reader_bloc.dart';
@@ -55,15 +55,8 @@ class VerseSelectionDialog extends StatelessWidget {
         useSafeArea: false,
         barrierColor: context.colors.shadow.withAlpha(12),
         builder: (_) => BlocProvider(
-          create: (_) {
-            final bloc = VerseNotesBloc(reader.repo);
-            if (chapter != null) {
-              bloc.add(
-                ReadVerseNotes(chapter, ref, reader.state.position.edition),
-              );
-            }
-            return bloc;
-          },
+          create: (_) => VerseNotesBloc(reader.repo)
+            ..add(ReadVerseNotes(chapter, ref, reader.state.position.edition)),
           child: VerseSelectionDialog(ref: ref, anchor: anchor),
         ),
       );
@@ -83,6 +76,24 @@ class VerseSelectionDialog extends StatelessWidget {
       if (!selection.isClosed) selection.add(const SelectVerse(null));
       if (!reader.isClosed) reader.add(const Pin(false));
     }
+  }
+
+  Future<void> _read(BuildContext context) async {
+    final bloc = context.read<VerseNotesBloc>();
+    DownloadVerseNote? download;
+    if (bloc.state!.items.isEmpty) {
+      final edition = await pickEdition(context, Menu.tafsir);
+      if (!context.mounted || edition == null) return;
+      download = DownloadVerseNote(ref, edition);
+      bloc.add(download);
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (_) => BlocProvider.value(
+        value: bloc,
+        child: _VerseReading(ref: ref, download: download),
+      ),
+    );
   }
 
   @override
@@ -135,41 +146,23 @@ class VerseSelectionDialog extends StatelessWidget {
                   onPressed: () => Navigator.pop(context, VerseAction.only),
                   icon: const Icon(Icons.looks_one_outlined),
                 ),
-                if (notes != null) ...[
-                  for (final tafsir in [false, true])
-                    if (notes.items.any((n) => n.edition.tafsir == tafsir))
-                      IconButton(
-                        color: colors.primary,
-                        tooltip:
-                            (tafsir
-                                    ? LocaleKeys.tafsir
-                                    : LocaleKeys.translation)
-                                .tr(context: context),
-                        icon: Icon(
-                          tafsir
-                              ? Icons.menu_book_rounded
-                              : Icons.translate_rounded,
-                        ),
-                        onPressed: () => showDialog<void>(
-                          context: context,
-                          builder: (_) => _VerseReading(
-                            ref: ref,
-                            items: notes.items
-                                .where((n) => n.edition.tafsir == tafsir)
-                                .toList(),
-                          ),
-                        ),
-                      ),
-                  if (notes.error case final failure?)
-                    Tooltip(
-                      message: failure.labelKey.tr(context: context),
-                      child: Icon(
-                        Icons.error_outline,
-                        color: colors.error,
-                        size: R.icon,
-                      ),
+                IconButton(
+                  color: colors.primary,
+                  tooltip: LocaleKeys.tafsir.tr(context: context),
+                  icon: const Icon(Icons.menu_book_rounded),
+                  onPressed: notes == null || notes.busy
+                      ? null
+                      : () => _read(context),
+                ),
+                if (notes?.error case final failure?)
+                  Tooltip(
+                    message: failure.labelKey.tr(context: context),
+                    child: Icon(
+                      Icons.error_outline,
+                      color: colors.error,
+                      size: R.icon,
                     ),
-                ],
+                  ),
                 IconButton(
                   tooltip: LocaleKeys.shareVerse.tr(context: context),
                   color: colors.primary,
@@ -224,17 +217,17 @@ class _VersePlacement extends SingleChildLayoutDelegate {
 }
 
 class _VerseReading extends StatelessWidget {
-  const _VerseReading({required this.ref, required this.items});
+  const _VerseReading({required this.ref, required this.download});
   final Verse ref;
-  final List<VerseNoteData> items;
+  final DownloadVerseNote? download;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    final title = items.first.edition.tafsir
-        ? LocaleKeys.tafsir
-        : LocaleKeys.translation;
+    final notes = context.watch<VerseNotesBloc>().state!;
+    final items = notes.items;
+    const title = LocaleKeys.tafsir;
     return Dialog(
       backgroundColor: context.paper.page,
       insetPadding: const EdgeInsets.all(R.l),
@@ -263,30 +256,41 @@ class _VerseReading extends StatelessWidget {
                 ),
               ],
             ),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final note in items) ...[
-                      Divider(color: colors.outline),
-                      Padding(
-                        padding: const EdgeInsets.all(R.s),
-                        child: Text(
-                          '${note.edition.name} · ${context.language(note.edition.language)}',
-                          style: text.titleSmall?.copyWith(
-                            color: colors.primary,
+            if (items.isEmpty)
+              Flexible(
+                child: SizedBox(
+                  height: R.loaderSize + R.xxl,
+                  child: LoadStatus(
+                    error: notes.error,
+                    retry: () => context.read<VerseNotesBloc>().add(download!),
+                  ),
+                ),
+              )
+            else
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final note in items) ...[
+                        Divider(color: colors.outline),
+                        Padding(
+                          padding: const EdgeInsets.all(R.s),
+                          child: Text(
+                            '${note.edition.name} · ${context.language(note.edition.language)}',
+                            style: text.titleSmall?.copyWith(
+                              color: colors.primary,
+                            ),
                           ),
                         ),
-                      ),
-                      VerseNote(
-                        item: (ref: ref, text: note.text, continues: false),
-                      ),
+                        VerseNote(
+                          item: (ref: ref, text: note.text, continues: false),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

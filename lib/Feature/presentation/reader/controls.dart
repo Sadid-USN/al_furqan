@@ -7,6 +7,7 @@ import '../../../core/reader/design.dart';
 import '../../../core/localization.dart';
 import '../../domain/reader/audio.dart';
 import '../../domain/reader/reader.dart';
+import 'voice_names.dart';
 import 'audio_bloc.dart';
 import 'download_bloc.dart';
 import 'reader_bloc.dart';
@@ -37,20 +38,8 @@ void playVerse(
   );
 }
 
-Future<void> showChoices(
-  BuildContext context,
-  Menu type, {
-  ValueChanged<int>? go,
-  Verse? startAt,
-  bool only = false,
-}) async {
-  final bloc = context.read<QuranReaderBloc>();
-  bloc
-    ..add(const Pin(true))
-    ..add(Browse(type));
-  final editions = type == Menu.translation || type == Menu.tafsir;
-  try {
-    final voice = await showModalBottomSheet<Voice>(
+Future<T?> _readerSheet<T>(BuildContext context, Widget child) =>
+    showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -61,14 +50,37 @@ Future<void> showChoices(
       clipBehavior: Clip.antiAlias,
       builder: (c) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
-        child: type == Menu.chapters
-            ? ChapterSheet(go: go!)
-            : editions
-            ? EditionSheet(type: type)
-            : const VoiceSheet(),
+        child: child,
       ),
     );
-    if (context.mounted && type == Menu.voice && voice != null) {
+
+Future<Edition?> pickEdition(BuildContext context, Menu type) {
+  assert(type == Menu.translation || type == Menu.tafsir);
+  context.read<QuranReaderBloc>().add(Browse(type));
+  return _readerSheet<Edition>(context, EditionSheet(type: type));
+}
+
+Future<void> showChoices(
+  BuildContext context,
+  Menu type, {
+  ValueChanged<int>? go,
+  Verse? startAt,
+  bool only = false,
+}) async {
+  final bloc = context.read<QuranReaderBloc>()..add(const Pin(true));
+  try {
+    if (type == Menu.translation || type == Menu.tafsir) {
+      final edition = await pickEdition(context, type);
+      if (context.mounted && edition != null) bloc.add(SelectEdition(edition));
+      return;
+    }
+    bloc.add(Browse(type));
+    if (type == Menu.chapters) {
+      await _readerSheet<void>(context, ChapterSheet(go: go!));
+      return;
+    }
+    final voice = await _readerSheet<Voice>(context, const VoiceSheet());
+    if (context.mounted && voice != null) {
       bloc.add(SelectVoice(voice));
       playVerse(context, voice, startAt: startAt, only: only);
     }
@@ -284,6 +296,37 @@ class ReaderControls extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ),
+                ),
+                Semantics(
+                  selected: state.parallel,
+                  child: Tool(
+                    state.parallel
+                        ? LocaleKeys.returnToMushaf
+                        : LocaleKeys.verseByVerse,
+                    Icons.translate_rounded,
+                    leaf == null || state.flipping
+                        ? null
+                        : () async {
+                            if (state.parallel) {
+                              b.add(const ToggleParallel());
+                              return;
+                            }
+                            b.add(const Pin(true));
+                            try {
+                              final edition = p.edition?.tafsir == false
+                                  ? p.edition
+                                  : await pickEdition(
+                                      context,
+                                      Menu.translation,
+                                    );
+                              if (context.mounted && edition != null) {
+                                b.add(ToggleParallel(edition));
+                              }
+                            } finally {
+                              if (!b.isClosed) b.add(const Pin(false));
+                            }
+                          },
                   ),
                 ),
                 Tool(

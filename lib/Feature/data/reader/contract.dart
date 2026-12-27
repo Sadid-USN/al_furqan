@@ -1,5 +1,6 @@
 import '../../domain/reader/reader.dart';
 
+import 'edition_text.dart';
 import 'tajweed.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -221,6 +222,20 @@ List<Edition> decodeEditions(Json data, bool tafsir) => checked(() {
       )
       .toList();
 });
+Map<int, String> decodeVoiceNames(Json data) => checked(() {
+  final names = <int, String>{};
+  for (final row in (data['recitations'] as List).whereType<Json>()) {
+    final translated = row['translated_name'];
+    if (row['id'] case int id when id > 0) {
+      if (translated is Json && translated['name'] is String) {
+        final name = (translated['name'] as String).trim();
+        if (name.isNotEmpty) names[id] = name;
+      }
+    }
+  }
+  return names;
+});
+
 List<Voice> decodeVoices(Json data) => checked(
   () => (data['recitations'] as List)
       .cast<Json>()
@@ -274,7 +289,7 @@ Map<Verse, String> decodeNotes(
       }
       source = parent;
     }
-    final text = requiredText(source['text']);
+    final text = requiredText(editionText(requiredText(source['text'])));
     if (edition.tafsir && row['group_verse_key_from'] != null) {
       final start = reference(row['group_verse_key_from']),
           end = reference(row['group_verse_key_to']);

@@ -6,15 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization.dart';
 import '../../../core/reader/design.dart';
 import '../../domain/reader/reader.dart';
+import 'voice_names.dart';
 import 'download_bloc.dart';
 import 'voice_sheet.dart';
 
-String recordingName(Voice voice) {
+String recordingName(BuildContext context, Voice voice) {
   final style = voiceStyle(voice.style);
-  return [
-    voice.name.isEmpty ? '${LocaleKeys.voice.tr()} ${voice.id}' : voice.name,
-    ?style,
-  ].join(' · ');
+  return [context.voiceLabel(voice), ?style].join(' · ');
 }
 
 class AudioDownloadRing extends StatelessWidget {
@@ -142,7 +140,7 @@ Future<void> confirmRemoval(
           context: c,
         ),
       ),
-      content: Text([recordingName(voice), ?title].join('\n')),
+      content: Text([recordingName(c, voice), ?title].join('\n')),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(c, false),

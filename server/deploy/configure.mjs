@@ -4,6 +4,7 @@ import { isIPv4 } from "node:net";
 import { join } from "node:path";
 
 const [dir, host, ...clients] = process.argv.slice(2);
+const publicAccess = clients.length === 1 && clients[0] === "public";
 const local = host === "localhost";
 const domain = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 if (
@@ -11,10 +12,10 @@ if (
   !host ||
   (!local && !isIPv4(host) && !domain.test(host)) ||
   !clients.length ||
-  !clients.every(isIPv4)
+  (!publicAccess && !clients.every(isIPv4))
 ) {
   throw Error(
-    "Expected output directory, hostname and allowed client IPv4 addresses",
+    "Expected output directory, hostname and public or allowed client IPv4 addresses",
   );
 }
 const { QF_ENV, QF_CLIENT_ID, QF_CLIENT_SECRET, QF_SCOPES } = process.env;
@@ -38,5 +39,5 @@ save("reader.env", entries.map(([k, v]) => k + "='" + v + "'\n").join(""));
 save("gateway.caddy", 'header_up X-Reader-Gateway "' + GATEWAY_KEY + '"\n');
 save(
   "site.env",
-  `READER_HOST=${host}\nREADER_TLS=${isIPv4(host) ? "public_ip" : "automatic"}\nREADER_CLIENTS='${clients.join(" ")}'\n`,
+  `READER_HOST=${host}\nREADER_TLS=${isIPv4(host) ? "public_ip" : "automatic"}\nREADER_CLIENTS='${publicAccess ? "0.0.0.0/0 ::/0" : clients.join(" ")}'\n`,
 );

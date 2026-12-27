@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
@@ -119,7 +120,7 @@ class VersionDetails extends HookWidget {
     return Center(
       child: TextButton(
         style: TextButton.styleFrom(minimumSize: const Size(R.touch, R.touch)),
-        onPressed: context.read<ReaderDiagnostics?>() == null
+        onPressed: !kDebugMode || context.read<ReaderDiagnostics?>() == null
             ? null
             : () {
                 if (clock.elapsed > interval) count.value = 0;

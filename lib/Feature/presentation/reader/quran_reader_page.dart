@@ -66,8 +66,9 @@ class ReaderBook extends HookWidget {
     final flipping = context.select((QuranReaderBloc b) => b.state.flipping);
     // Keep transforms local to one face and viewport. Rebuild the pager only
     // when the gesture switches between reading and magnified navigation.
+    final parallel = context.select((QuranReaderBloc b) => b.state.parallel);
     final zoom = useTransformationController(
-      keys: [p.page, p.back, MediaQuery.sizeOf(context)],
+      keys: [p.page, p.back, parallel, MediaQuery.sizeOf(context)],
     );
     final magnified = useListenableSelector(
       zoom,
@@ -204,7 +205,7 @@ class ReaderBook extends HookWidget {
                       ? const NeverScrollableScrollPhysics()
                       : null,
                   controller: pager,
-                  reverse: true,
+                  reverse: Directionality.of(context) == TextDirection.ltr,
                   itemCount: Mushaf.last,
                   onPageChanged: (i) {
                     if (i + 1 == bloc.state.position.page) return;
@@ -262,7 +263,7 @@ class ReaderBook extends HookWidget {
   }
 }
 
-class PageRotation extends StatelessWidget {
+class PageRotation extends HookWidget {
   const PageRotation({
     super.key,
     required this.number,
@@ -278,9 +279,14 @@ class PageRotation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final parallel = context.select((QuranReaderBloc b) => b.state.parallel);
+    final bucket = useMemoized(PageStorageBucket.new, [number, parallel]);
     // Keep layout and shaping out of the animation tick.
     final original = RepaintBoundary(
-      child: ReaderPaper(number: number, back: false, zoom: zoom),
+      child: PageStorage(
+        bucket: bucket,
+        child: ReaderPaper(number: number, back: false, zoom: zoom),
+      ),
     );
     final reverse = RepaintBoundary(
       child: ReaderPaper(number: number, back: true),
