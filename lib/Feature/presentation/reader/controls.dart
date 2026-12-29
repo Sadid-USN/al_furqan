@@ -2,7 +2,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../common/al_frurqan_loader.dart';
+import 'wood_surface.dart';
+import '../../../core/reader/haptics.dart';
 import '../../../core/reader/design.dart';
 import '../../../core/localization.dart';
 import '../../domain/reader/audio.dart';
@@ -12,13 +13,13 @@ import 'audio_bloc.dart';
 import 'download_bloc.dart';
 import 'reader_bloc.dart';
 import 'audio_downloads.dart';
-import 'failure_label.dart';
 import 'voice_sheet.dart';
 import 'edition_sheet.dart';
 import 'chapter_sheet.dart';
 import 'settings_page.dart';
 
 part 'audio_controls.dart';
+part 'wood_panel.dart';
 
 void playVerse(
   BuildContext context,
@@ -34,7 +35,13 @@ void playVerse(
   context.read<QuranAudioBloc>().add(
     only
         ? Listen([refs[index]], voice, 0)
-        : Listen(refs, voice, index, page: leaf?.number),
+        : Listen(
+            refs,
+            voice,
+            index,
+            page: leaf?.number,
+            restore: startAt == null,
+          ),
   );
 }
 
@@ -43,14 +50,14 @@ Future<T?> _readerSheet<T>(BuildContext context, Widget child) =>
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: context.paper.page,
+      backgroundColor: context.colors.woodSheet,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(R.corner)),
       ),
       clipBehavior: Clip.antiAlias,
       builder: (c) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
-        child: child,
+        child: WoodTheme(child: child),
       ),
     );
 
@@ -63,7 +70,7 @@ Future<Edition?> pickEdition(BuildContext context, Menu type) {
 Future<void> showChoices(
   BuildContext context,
   Menu type, {
-  ValueChanged<int>? go,
+  OpenPage? go,
   Verse? startAt,
   bool only = false,
 }) async {
@@ -76,7 +83,20 @@ Future<void> showChoices(
     }
     bloc.add(Browse(type));
     if (type == Menu.chapters) {
-      await _readerSheet<void>(context, ChapterSheet(go: go!));
+      await _readerSheet<void>(
+        context,
+        LayoutBuilder(
+          builder: (_, bounds) => SizedBox(
+            height: bounds.constrainHeight(
+              (bounds.maxHeight * R.searchSheetHeight).clamp(
+                R.compactSheet,
+                double.infinity,
+              ),
+            ),
+            child: ChapterSheet(go: go!),
+          ),
+        ),
+      );
       return;
     }
     final voice = await _readerSheet<Voice>(context, const VoiceSheet());
@@ -118,89 +138,108 @@ class JumpDialog extends HookWidget {
     }
 
     return Dialog(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.woodSheet,
+      clipBehavior: Clip.antiAlias,
+      surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.all(R.l),
       shape: RoundedRectangleBorder(
-        side: BorderSide(color: colors.outline),
+        side: BorderSide(color: colors.woodEdge),
         borderRadius: BorderRadius.circular(R.corner),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: R.dialogWidth),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(R.xl),
           child: Form(
             key: form,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: R.radius,
-                      backgroundColor: colors.primary.withAlpha(20),
-                      child: Icon(
-                        Icons.auto_stories_outlined,
-                        color: colors.primary,
-                        size: R.icon,
-                      ),
+                WoodSurface(
+                  radius: 0,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      R.l,
+                      R.s,
+                      R.s,
+                      R.s,
                     ),
-                    const SizedBox(width: R.m),
-                    Expanded(
-                      child: Text(
-                        LocaleKeys.position.tr(context: context),
-                        style: text.titleLarge?.copyWith(
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: R.radius,
+                          backgroundColor: colors.woodSheet,
+                          child: Icon(
+                            Icons.auto_stories_outlined,
+                            color: colors.primary,
+                            size: R.icon,
+                          ),
+                        ),
+                        const SizedBox(width: R.m),
+                        Expanded(
+                          child: Text(
+                            LocaleKeys.position.tr(context: context),
+                            style: text.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              fontFamily: R.librarySerif,
+                              fontFamilyFallback: R.libraryFallback,
+                              color: colors.woodInk,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: LocaleKeys.close.tr(context: context),
+                          onPressed: hapticTap(() => Navigator.pop(context)),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(R.l),
+                  child: Column(
+                    children: [
+                      TextFormField(
+                        controller: input,
+                        autofocus: true,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.go,
+                        textAlign: TextAlign.center,
+                        style: text.headlineMedium?.copyWith(
+                          color: colors.primary,
                           fontWeight: FontWeight.w600,
                         ),
+                        decoration: InputDecoration(
+                          labelText: LocaleKeys.page.tr(context: context),
+                          helperText: range,
+                          helperMaxLines: 3,
+                          errorMaxLines: 3,
+                          filled: true,
+                          fillColor: colors.woodCard,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(R.l),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(R.l),
+                            borderSide: BorderSide(color: colors.outline),
+                          ),
+                        ),
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        validator: (s) =>
+                            Mushaf.valid(int.tryParse(s ?? '') ?? 0)
+                            ? null
+                            : range,
+                        onFieldSubmitted: (_) => submit(),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: LocaleKeys.close.tr(context: context),
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: R.l),
-                TextFormField(
-                  controller: input,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.go,
-                  textAlign: TextAlign.center,
-                  style: text.headlineMedium?.copyWith(
-                    color: colors.primary,
-                    fontWeight: FontWeight.w600,
+                      const SizedBox(height: R.l),
+                      WoodAction(
+                        onPressed: submit,
+                        icon: Icons.arrow_forward_rounded,
+                        label: LocaleKeys.go.tr(context: context),
+                      ),
+                    ],
                   ),
-                  decoration: InputDecoration(
-                    labelText: LocaleKeys.page.tr(context: context),
-                    helperText: range,
-                    helperMaxLines: 3,
-                    errorMaxLines: 3,
-                    filled: true,
-                    fillColor: colors.primary.withAlpha(12),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(R.l),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(R.l),
-                      borderSide: BorderSide(color: colors.outline),
-                    ),
-                  ),
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  validator: (s) =>
-                      Mushaf.valid(int.tryParse(s ?? '') ?? 0) ? null : range,
-                  onFieldSubmitted: (_) => submit(),
-                ),
-                const SizedBox(height: R.l),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(R.touch),
-                  ),
-                  onPressed: submit,
-                  icon: const Icon(Icons.arrow_forward_rounded),
-                  iconAlignment: IconAlignment.end,
-                  label: Text(LocaleKeys.go.tr(context: context)),
                 ),
               ],
             ),
@@ -211,9 +250,60 @@ class JumpDialog extends HookWidget {
   }
 }
 
+class ReaderControlsOverlay extends HookWidget {
+  const ReaderControlsOverlay({super.key, required this.go});
+  final OpenPage go;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = context.select(
+      (QuranReaderBloc b) => b.state.panels && !b.state.flipping,
+    );
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final controller = useAnimationController(
+      duration: R.panelIn,
+      reverseDuration: R.panelOut,
+    );
+    useEffect(() {
+      if (reduced) {
+        controller.value = visible ? 1 : 0;
+      } else if (visible) {
+        controller.forward();
+      } else {
+        controller.reverse();
+      }
+      return null;
+    }, [visible, reduced]);
+    final dismissed = useListenableSelector(
+      controller,
+      () => controller.isDismissed,
+    );
+    if (!visible && dismissed) return const SizedBox.shrink();
+
+    // Reversing the same curve gives a small lift before the panels leave.
+    final bounce = controller.drive(CurveTween(curve: Curves.easeOutBack));
+    final opacity = controller.drive(
+      CurveTween(
+        curve: const Interval(0, R.panelFadeEnd, curve: Curves.easeOut),
+      ),
+    );
+    return IgnorePointer(
+      ignoring: !visible,
+      child: ExcludeSemantics(
+        excluding: !visible,
+        child: FadeTransition(
+          opacity: opacity,
+          child: ReaderControls(go: go, bounce: bounce),
+        ),
+      ),
+    );
+  }
+}
+
 class ReaderControls extends StatelessWidget {
-  const ReaderControls({super.key, required this.go});
-  final ValueChanged<int> go;
+  const ReaderControls({super.key, required this.go, required this.bounce});
+  final Animation<double> bounce;
+  final OpenPage go;
   @override
   Widget build(BuildContext context) {
     final b = context.watch<QuranReaderBloc>();
@@ -234,107 +324,91 @@ class ReaderControls extends StatelessWidget {
       padding: const EdgeInsets.all(R.s),
       child: Column(
         children: [
-          Panel(
-            child: Row(
-              children: [
-                Tool(
-                  LocaleKeys.theme,
-                  p.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                  () => b.add(ToggleTheme()),
-                ),
-                Expanded(
-                  child: Tooltip(
-                    message: LocaleKeys.chapters.tr(context: context),
-                    child: InkWell(
-                      onTap: () => showChoices(context, Menu.chapters, go: go),
-                      borderRadius: BorderRadius.circular(R.radius),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: R.touch),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    titles.isEmpty
-                                        ? LocaleKeys.chapters.tr(
-                                            context: context,
-                                          )
-                                        : titles,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    textDirection: titles.isEmpty
-                                        ? null
-                                        : TextDirection.rtl,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium,
-                                  ),
-                                ),
-                                const SizedBox(width: R.xs),
-                                Icon(
-                                  Icons.expand_more_rounded,
-                                  color: context.colors.primary,
-                                  size: R.body,
-                                ),
-                              ],
-                            ),
-                            if (juz.isNotEmpty)
-                              Text(
-                                juz,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(
-                                      color: context.colors.onSurfaceVariant,
+          SlideTransition(
+            position: bounce.drive(
+              Tween(begin: const Offset(0, -R.panelTravel), end: Offset.zero),
+            ),
+            child: Panel(
+              child: Row(
+                children: [
+                  Tool(
+                    LocaleKeys.theme,
+                    p.dark
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
+                    () => b.add(ToggleTheme()),
+                  ),
+                  const _WoodDivider(),
+                  _PageActions(go: go, page: p.page),
+                  const _WoodDivider(),
+                  Expanded(
+                    child: Tooltip(
+                      message: LocaleKeys.chapters.tr(context: context),
+                      child: InkWell(
+                        onTap: hapticTap(
+                          () => showChoices(context, Menu.chapters, go: go),
+                        ),
+                        borderRadius: BorderRadius.circular(R.radius),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: R.touch),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      titles.isEmpty
+                                          ? LocaleKeys.chapters.tr(
+                                              context: context,
+                                            )
+                                          : titles,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textDirection: titles.isEmpty
+                                          ? null
+                                          : TextDirection.rtl,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(
+                                            color: context.colors.woodInk,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
+                                  ),
+                                  const SizedBox(width: R.xs),
+                                  Icon(
+                                    Icons.expand_more_rounded,
+                                    color: context.colors.woodInk,
+                                    size: R.body,
+                                  ),
+                                ],
                               ),
-                          ],
+                              if (juz.isNotEmpty)
+                                Text(
+                                  juz,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(color: context.colors.woodInk),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                Semantics(
-                  selected: state.parallel,
-                  child: Tool(
-                    state.parallel
-                        ? LocaleKeys.returnToMushaf
-                        : LocaleKeys.verseByVerse,
-                    Icons.translate_rounded,
-                    leaf == null || state.flipping
-                        ? null
-                        : () async {
-                            if (state.parallel) {
-                              b.add(const ToggleParallel());
-                              return;
-                            }
-                            b.add(const Pin(true));
-                            try {
-                              final edition = p.edition?.tafsir == false
-                                  ? p.edition
-                                  : await pickEdition(
-                                      context,
-                                      Menu.translation,
-                                    );
-                              if (context.mounted && edition != null) {
-                                b.add(ToggleParallel(edition));
-                              }
-                            } finally {
-                              if (!b.isClosed) b.add(const Pin(false));
-                            }
-                          },
+                  const _WoodDivider(),
+                  Tool(
+                    LocaleKeys.settings,
+                    Icons.settings_outlined,
+                    () => showReaderSettings(context),
                   ),
-                ),
-                Tool(
-                  LocaleKeys.settings,
-                  Icons.settings_outlined,
-                  () => showReaderSettings(context),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const Spacer(),
@@ -343,118 +417,64 @@ class ReaderControls extends StatelessWidget {
             fit: FlexFit.loose,
             child: Align(
               alignment: Alignment.bottomCenter,
-              child: Panel(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const AudioControls(),
-                      Divider(
-                        height: R.rule,
-                        color: context.colors.outline,
-                        indent: R.m,
-                        endIndent: R.m,
+              child: SlideTransition(
+                position: bounce.drive(
+                  Tween(
+                    begin: const Offset(0, R.panelTravel),
+                    end: Offset.zero,
+                  ),
+                ),
+                child: Panel(
+                  child: SingleChildScrollView(
+                    reverse: true,
+                    padding: const EdgeInsets.symmetric(vertical: R.xs),
+                    child: AudioControls(
+                      parallel: Semantics(
+                        selected: state.parallel,
+                        child: Tool(
+                          state.parallel
+                              ? LocaleKeys.returnToMushaf
+                              : LocaleKeys.verseByVerse,
+                          Icons.translate_rounded,
+                          leaf == null || state.flipping
+                              ? null
+                              : () async {
+                                  if (state.parallel) {
+                                    b.add(const ToggleParallel());
+                                    return;
+                                  }
+                                  b.add(const Pin(true));
+                                  try {
+                                    final edition = p.edition?.tafsir == false
+                                        ? p.edition
+                                        : await pickEdition(
+                                            context,
+                                            Menu.translation,
+                                          );
+                                    if (context.mounted && edition != null) {
+                                      b.add(ToggleParallel(edition));
+                                    }
+                                  } finally {
+                                    if (!b.isClosed) b.add(const Pin(false));
+                                  }
+                                },
+                        ),
                       ),
-                      Wrap(
-                        alignment: WrapAlignment.spaceEvenly,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          TextButton.icon(
-                            onPressed: leaf == null
-                                ? null
-                                : () => b.add(Flip()),
-                            icon: const Icon(Icons.layers_outlined),
-                            label: Text(
-                              (p.back ? LocaleKeys.original : LocaleKeys.flip)
-                                  .tr(context: context),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Tool(
-                                LocaleKeys.next,
-                                Icons.chevron_left,
-                                p.page < Mushaf.last
-                                    ? () => go(p.page + 1)
-                                    : null,
-                              ),
-                              Flexible(
-                                child: TextButton(
-                                  onPressed: () async {
-                                    b.add(const Pin(true));
-                                    final n = await showDialog<int>(
-                                      context: context,
-                                      builder: (_) =>
-                                          JumpDialog(current: p.page),
-                                    );
-                                    if (!context.mounted) return;
-                                    b.add(const Pin(false));
-                                    if (n != null) go(n);
-                                  },
-                                  child: Text(
-                                    '${LocaleKeys.page.tr(context: context)} ${p.page}',
-                                  ),
-                                ),
-                              ),
-                              Tool(
-                                LocaleKeys.prev,
-                                Icons.chevron_right,
-                                p.page > Mushaf.first
-                                    ? () => go(p.page - 1)
-                                    : null,
-                              ),
-                            ],
-                          ),
-                        ],
+                      flip: _CompactAction(
+                        label:
+                            (p.back
+                                    ? LocaleKeys.returnToMushaf
+                                    : LocaleKeys.flip)
+                                .tr(context: context),
+                        onTap: leaf == null ? null : () => b.add(Flip()),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) {
-    final bloc = context.read<QuranReaderBloc>();
-    return Listener(
-      onPointerDown: (_) => bloc.add(const Pin(true)),
-      onPointerUp: (_) => bloc.add(const Pin(false)),
-      onPointerCancel: (_) => bloc.add(const Pin(false)),
-      child: Material(
-        elevation: R.xs,
-        color: context.colors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(R.radius),
-          side: BorderSide(color: context.colors.outline),
-        ),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(R.radius),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color.alphaBlend(
-                  context.colors.primary.withAlpha(16),
-                  context.colors.surface,
-                ),
-                context.colors.surface,
-              ],
-            ),
-          ),
-          child: Padding(padding: const EdgeInsets.all(R.xs), child: child),
-        ),
       ),
     );
   }
@@ -469,10 +489,110 @@ class Tool extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: label.tr(context: context),
-      onPressed: action,
+      onPressed: hapticTap(action),
       icon: Icon(icon),
-      color: context.paper.gold,
+      color: context.colors.woodInk,
       constraints: const BoxConstraints(minWidth: R.touch, minHeight: R.touch),
+    );
+  }
+}
+
+class _PageActions extends StatelessWidget {
+  const _PageActions({required this.go, required this.page});
+  final ValueChanged<int> go;
+  final int page;
+
+  Future<void> _jump(BuildContext context) async {
+    final bloc = context.read<QuranReaderBloc>()..add(const Pin(true));
+    try {
+      final number = await showDialog<int>(
+        context: context,
+        builder: (_) => WoodTheme(child: JumpDialog(current: page)),
+      );
+      if (context.mounted && number != null) go(number);
+    } finally {
+      if (!bloc.isClosed) bloc.add(const Pin(false));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = '${LocaleKeys.page.tr(context: context)} $page';
+    final wide = MediaQuery.sizeOf(context).width >= R.toolbarWide;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Tool(
+          LocaleKeys.next,
+          Icons.chevron_left,
+          page < Mushaf.last ? () => go(page + 1) : null,
+        ),
+        SizedBox(
+          width: wide ? R.pageLabelWidth : R.touch,
+          child: _CompactAction(
+            label: wide ? label : '$page',
+            tooltip: label,
+            fitLabel: true,
+            onTap: () => _jump(context),
+          ),
+        ),
+        Tool(
+          LocaleKeys.prev,
+          Icons.chevron_right,
+          page > Mushaf.first ? () => go(page - 1) : null,
+        ),
+      ],
+    );
+  }
+}
+
+class _CompactAction extends StatelessWidget {
+  const _CompactAction({
+    required this.label,
+    required this.onTap,
+    this.tooltip,
+    this.fitLabel = false,
+  });
+  final bool fitLabel;
+  final String label;
+  final String? tooltip;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelSmall
+        ?.copyWith(color: context.colors.woodInk, fontWeight: FontWeight.w600);
+    return Tooltip(
+      message: tooltip ?? label,
+      child: InkWell(
+        onTap: hapticTap(onTap),
+        borderRadius: BorderRadius.circular(R.radius),
+        child: SizedBox(
+          height: R.touch,
+          child: Center(
+            child: _WoodInset(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: R.s,
+                  vertical: R.xs,
+                ),
+                child: fitLabel
+                    ? FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(label, style: style, maxLines: 1),
+                      )
+                    : Text(
+                        label,
+                        style: style,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/reader/haptics.dart';
 import '../../../core/localization.dart';
 import '../../../core/public_page.dart';
 import '../../../core/reader/design.dart';
 import 'paper.dart';
+import 'wood_surface.dart';
 
 class AboutView extends StatelessWidget {
   const AboutView({super.key});
@@ -51,12 +53,15 @@ class AboutView extends StatelessWidget {
               const _PageLink(PublicPage.privacy),
               const SizedBox(height: R.s),
               const _PageLink(PublicPage.support),
-              TextButton(
+              const SizedBox(height: R.s),
+              WoodAction(
+                accent: false,
+                icon: Icons.offline_pin_outlined,
                 onPressed: () => showDialog<void>(
                   context: context,
-                  builder: (_) => const _PrivacyDialog(),
+                  builder: (_) => const WoodTheme(child: _PrivacyDialog()),
                 ),
-                child: Text(LocaleKeys.offlinePolicy.tr(context: context)),
+                label: LocaleKeys.offlinePolicy.tr(context: context),
               ),
             ],
           ),
@@ -82,32 +87,47 @@ class _PageLink extends StatelessWidget {
         LocaleKeys.supportPage,
       ),
     };
-    return OutlinedButton(
-      onPressed: () async {
-        final language = context.locale.languageCode;
-        if (await page.open(language) || !context.mounted) return;
-        await showDialog<void>(
-          context: context,
-          builder: (context) => AlertDialog(
-            backgroundColor: context.paper.page,
-            title: Text(LocaleKeys.browserUnavailable.tr(context: context)),
-            content: SelectableText(page.url(language).toString()),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(LocaleKeys.close.tr(context: context)),
-              ),
-            ],
+    return WoodControl(
+      accent: true,
+      child: TextButton(
+        style: TextButton.styleFrom(
+          minimumSize: const Size.fromHeight(R.touch),
+          foregroundColor: context.colors.woodOnKey,
+          padding: const EdgeInsets.symmetric(horizontal: R.l, vertical: R.s),
+          textStyle: Theme.of(context).textTheme.titleSmall?.copyWith(
+            fontFamily: R.librarySerif,
+            fontFamilyFallback: R.libraryFallback,
+            fontWeight: FontWeight.w600,
           ),
-        );
-      },
-      child: Row(
-        children: [
-          Icon(icon),
-          const SizedBox(width: R.m),
-          Expanded(child: Text(label.tr(context: context))),
-          const Icon(Icons.open_in_new_rounded, size: R.icon),
-        ],
+        ),
+        onPressed: hapticTap(() async {
+          final language = context.locale.languageCode;
+          if (await page.open(language) || !context.mounted) return;
+          await showDialog<void>(
+            context: context,
+            builder: (context) => WoodTheme(
+              child: AlertDialog(
+                backgroundColor: context.colors.woodSheet,
+                title: Text(LocaleKeys.browserUnavailable.tr(context: context)),
+                content: SelectableText(page.url(language).toString()),
+                actions: [
+                  TextButton(
+                    onPressed: hapticTap(() => Navigator.pop(context)),
+                    child: Text(LocaleKeys.close.tr(context: context)),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+        child: Row(
+          children: [
+            Icon(icon),
+            const SizedBox(width: R.m),
+            Expanded(child: Text(label.tr(context: context))),
+            const Icon(Icons.open_in_new_rounded, size: R.icon),
+          ],
+        ),
       ),
     );
   }
@@ -118,16 +138,42 @@ class _PrivacyDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    backgroundColor: context.paper.page,
+    clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(R.radius),
+      side: BorderSide(color: context.colors.woodEdge),
+    ),
+    backgroundColor: context.colors.woodSheet,
     insetPadding: const EdgeInsets.all(R.l),
-    title: Text(LocaleKeys.privacyPolicy.tr(context: context)),
+    titlePadding: EdgeInsets.zero,
+    title: WoodSurface(
+      radius: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(R.l),
+        child: Text(
+          LocaleKeys.privacyPolicy.tr(context: context),
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: context.colors.woodInk,
+            fontFamily: R.librarySerif,
+            fontFamilyFallback: R.libraryFallback,
+          ),
+        ),
+      ),
+    ),
+
     content: SingleChildScrollView(
       child: SelectableText(LocaleKeys.privacyBody.tr(context: context)),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(LocaleKeys.close.tr(context: context)),
+      WoodControl(
+        accent: true,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: context.colors.woodOnKey,
+          ),
+          onPressed: hapticTap(() => Navigator.pop(context)),
+          child: Text(LocaleKeys.close.tr(context: context)),
+        ),
       ),
     ],
   );

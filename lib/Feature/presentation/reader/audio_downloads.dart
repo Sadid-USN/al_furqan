@@ -3,12 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/reader/haptics.dart';
 import '../../../core/localization.dart';
 import '../../../core/reader/design.dart';
 import '../../domain/reader/reader.dart';
 import 'voice_names.dart';
 import 'download_bloc.dart';
 import 'voice_sheet.dart';
+import 'wood_surface.dart';
 
 String recordingName(BuildContext context, Voice voice) {
   final style = voiceStyle(voice.style);
@@ -40,7 +42,9 @@ class AudioDownloadRing extends StatelessWidget {
           width: R.touch,
           height: R.touch,
         ),
-        onPressed: () => context.read<DownloadBloc>().add(CancelAudio()),
+        onPressed: hapticTap(
+          () => context.read<DownloadBloc>().add(CancelAudio()),
+        ),
         icon: TweenAnimationBuilder<double>(
           key: ObjectKey(job),
           tween: Tween(begin: 0, end: done / total),
@@ -130,34 +134,103 @@ Future<void> confirmRemoval(
   final bloc = context.read<DownloadBloc>();
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (c) => AlertDialog(
-      backgroundColor: c.colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(R.corner),
-      ),
-      title: Text(
-        (number == null ? LocaleKeys.removeVoice : LocaleKeys.removeSurah).tr(
-          context: c,
-        ),
-      ),
-      content: Text([recordingName(c, voice), ?title].join('\n')),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(c, false),
-          child: Text(LocaleKeys.close.tr(context: c)),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: c.colors.error,
-            foregroundColor: c.colors.onError,
-          ),
-          onPressed: () => Navigator.pop(c, true),
-          child: Text(LocaleKeys.deleteAudio.tr(context: c)),
-        ),
-      ],
+    builder: (_) => WoodTheme(
+      child: _RemovalDialog(voice: voice, single: number != null, title: title),
     ),
   );
   if (confirmed == true && !bloc.isClosed) {
     bloc.add(DeleteAudio(voice.id, surah: number));
+  }
+}
+
+class _RemovalDialog extends StatelessWidget {
+  const _RemovalDialog({
+    required this.voice,
+    required this.single,
+    required this.title,
+  });
+  final Voice voice;
+  final bool single;
+  final String? title;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final question = (single ? LocaleKeys.removeSurah : LocaleKeys.removeVoice)
+        .tr(context: context);
+    return AlertDialog(
+      scrollable: true,
+      clipBehavior: Clip.antiAlias,
+      backgroundColor: c.woodSheet,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: c.woodEdge),
+        borderRadius: BorderRadius.circular(R.radius),
+      ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: R.xl, vertical: R.l),
+      titlePadding: EdgeInsets.zero,
+      title: WoodSurface(
+        radius: 0,
+        child: Padding(
+          padding: const EdgeInsets.all(R.l),
+          child: Row(
+            children: [
+              Icon(
+                single
+                    ? Icons.delete_outline_rounded
+                    : Icons.delete_sweep_outlined,
+                color: c.woodError,
+              ),
+              const SizedBox(width: R.m),
+              Expanded(
+                child: Text(
+                  question,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: c.woodInk,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: R.librarySerif,
+                    fontFamilyFallback: R.libraryFallback,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      contentPadding: const EdgeInsets.all(R.l),
+      content: Text(
+        [recordingName(context, voice), ?title].join('\n'),
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(color: c.woodInk),
+      ),
+      actionsPadding: const EdgeInsets.fromLTRB(R.m, 0, R.m, R.l),
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowButtonSpacing: R.s,
+      actions: [
+        WoodControl(
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: c.woodInk,
+              padding: const EdgeInsets.symmetric(horizontal: R.l),
+            ),
+            onPressed: hapticTap(() => Navigator.pop(context, false)),
+            child: Text(LocaleKeys.close.tr(context: context)),
+          ),
+        ),
+        WoodControl(
+          accent: true,
+          child: TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: c.woodOnKey,
+              padding: const EdgeInsets.symmetric(horizontal: R.l),
+            ),
+            onPressed: hapticTap(() => Navigator.pop(context, true)),
+            icon: const Icon(Icons.delete_outline_rounded),
+            label: Text(LocaleKeys.deleteAudio.tr(context: context)),
+          ),
+        ),
+      ],
+    );
   }
 }

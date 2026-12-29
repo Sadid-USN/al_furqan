@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
+import '../../../core/reader/haptics.dart';
 import '../../../core/localization.dart';
 import '../../../core/reader/design.dart';
 import '../../domain/reader/reader.dart';
@@ -86,9 +87,11 @@ class _ServerCheckButton extends StatelessWidget {
               foregroundColor: const TalkerScreenTheme().textColor,
               disabledForegroundColor: const TalkerScreenTheme().textColor,
             ),
-            onPressed: state.busy
-                ? null
-                : () => context.read<ServerCheckBloc>().add(CheckServer()),
+            onPressed: hapticTap(
+              state.busy
+                  ? null
+                  : () => context.read<ServerCheckBloc>().add(CheckServer()),
+            ),
             icon: state.busy
                 ? SizedBox.square(
                     dimension: R.l,
@@ -120,18 +123,20 @@ class VersionDetails extends HookWidget {
     return Center(
       child: TextButton(
         style: TextButton.styleFrom(minimumSize: const Size(R.touch, R.touch)),
-        onPressed: !kDebugMode || context.read<ReaderDiagnostics?>() == null
-            ? null
-            : () {
-                if (clock.elapsed > interval) count.value = 0;
-                clock
-                  ..reset()
-                  ..start();
-                if (++count.value == taps) {
-                  count.value = 0;
-                  openDiagnostics(context);
-                }
-              },
+        onPressed: hapticTap(
+          !kDebugMode || context.read<ReaderDiagnostics?>() == null
+              ? null
+              : () {
+                  if (clock.elapsed > interval) count.value = 0;
+                  clock
+                    ..reset()
+                    ..start();
+                  if (++count.value == taps) {
+                    count.value = 0;
+                    openDiagnostics(context);
+                  }
+                },
+        ),
         child: Text(
           info == null
               ? LocaleKeys.title.tr(context: context)

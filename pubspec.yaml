@@ -1,7 +1,7 @@
 name: al_furqan
 description: Al-Furqan offline Quran reader for Quran Foundation.
 publish_to: none
-version: 1.0.0+25
+version: 1.0.0+28
 
 environment:
   sdk: ^3.14.0
@@ -23,6 +23,7 @@ dependencies:
   share_plus: ^13.3.1
   just_audio: ^0.10.6
   audio_session: ^0.2.4
+  audio_service: ^0.18.19
   path_provider: ^2.1.7
   path: ^1.9.1
   connectivity_plus: ^7.3.2
@@ -33,6 +34,7 @@ dependencies:
   talker_bloc_logger: 5.4.0
   package_info_plus: ^10.2.2
   url_launcher: ^6.3.2
+  speech_to_text: ^7.5.0
 
 dev_dependencies:
   flutter_test:
@@ -51,6 +53,8 @@ flutter:
   assets:
     - assets/translations/
     - assets/images/reader_loader.png
+    # iOS speech_to_text resolves this exact cue name before listening.
+    - assets/sounds/speech_to_text_listening.m4r
     - assets/fonts/OFL.txt
   fonts:
     - family: QuranSurahNames

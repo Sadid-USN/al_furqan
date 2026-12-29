@@ -1,0 +1,6 @@
+<en-US>
+New wood design with light oak and dark walnut themes.
+</en-US>
+<ru-RU>
+Новое оформление под светлый дуб и тёмный орех.
+</ru-RU>

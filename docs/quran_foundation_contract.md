@@ -137,3 +137,9 @@ flutter test --dart-define=READER_AUDIT_DB="$READER_AUDIT_DB" test/mushaf_integr
 английский. Для добавления проверенной локализации нужно положить файл
 в `assets/translations/<код>.json`, убрать код из `AppLocales.pending`
 и выполнить `flutter test test/languages_test.dart test/widget_test.dart`.
+
+## Локальный поиск по аятам
+
+Проверка от 28 декабря 2026 г. через рабочий HTTPS-сервер приложения и [Content Sync](https://api-docs.quran.foundation/docs/tutorials/content-sync/getting-started/). В группе `quran_core:1` для показа берём `verse.text_uthmani`, для поиска дополнительно используем `word.text_imlaei` в порядке `word.position`, когда SQLite поддерживает JSON. Огласовки удаляются только из ключей сравнения. Поисковый запрос остаётся на устройстве. Доступ к отдельному [Production Search API](https://api-docs.quran.foundation/docs/developer-journey/) не проверялся.
+
+Для каждого `verse_key` определяем первую страницу по связи `mushaf_word.word_id` с `word.id` в выбранном издании. При неполном соответствии записей индекс отклоняется. Команда `flutter test --no-pub --dart-define=CHECK_BOOTSTRAP=true tool/reader_https_test.dart` сверяет порядок и страницы начала всех 6 236 аятов с разметкой 604 страниц отдельно для изданий 4 и 5. Обе проверки прошли. База данных проверки находится в оперативной памяти.

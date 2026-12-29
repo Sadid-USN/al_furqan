@@ -6,6 +6,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'reader_loader.dart';
+import '../../../core/reader/haptics.dart';
 import '../../../core/reader/design.dart';
 import '../../../core/localization.dart';
 import '../../domain/reader/reader.dart';
@@ -15,7 +16,9 @@ import '../../domain/reader/audio.dart';
 import 'listening_guard.dart';
 import 'listening_dialog.dart';
 import 'paper.dart';
+import 'playback_banner.dart';
 import 'controls.dart';
+import 'wood_surface.dart';
 
 class QuranReaderPage extends HookWidget {
   const QuranReaderPage({super.key});
@@ -32,12 +35,8 @@ class QuranReaderPage extends HookWidget {
       body: SafeArea(
         child: BlocSelector<QuranReaderBloc, ReaderState, bool>(
           selector: (state) => state.ready,
-          builder: (_, ready) => ready
-              ? BlocProvider(
-                  create: (_) => ListeningGuard(),
-                  child: const ReaderBook(),
-                )
-              : const Center(child: ReaderLoader()),
+          builder: (_, ready) =>
+              ready ? const ReaderBook() : const Center(child: ReaderLoader()),
         ),
       ),
     );
@@ -74,7 +73,6 @@ class ReaderBook extends HookWidget {
       zoom,
       () => zoom.value.getMaxScaleOnAxis() > 1 + precisionErrorTolerance,
     );
-    final controls = context.select((QuranReaderBloc b) => b.state.panels);
     final pager = usePageController(initialPage: p.page - 1, keepPage: false);
     final motion = !MediaQuery.disableAnimationsOf(context);
     final anim = useAnimationController(duration: R.flip);
@@ -94,10 +92,19 @@ class ReaderBook extends HookWidget {
       if (!p.informed) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
+          final messenger = ScaffoldMessenger.of(context);
+          messenger.showSnackBar(
             SnackBar(
-              content: Text(LocaleKeys.informed.tr(context: context)),
-              showCloseIcon: true,
+              content: Row(
+                children: [
+                  Expanded(
+                    child: Text(LocaleKeys.informed.tr(context: context)),
+                  ),
+                  CloseButton(
+                    onPressed: hapticTap(() => messenger.hideCurrentSnackBar()),
+                  ),
+                ],
+              ),
             ),
           );
           bloc.add(Informed());
@@ -105,11 +112,16 @@ class ReaderBook extends HookWidget {
       }
       return null;
     }, const []);
-    void go(int n) {
-      if (!Mushaf.valid(n) || flipping || n == p.page) return;
+    void go(int n, {Verse? verse}) {
+      if (!Mushaf.valid(n) || flipping || n == p.page && verse == null) return;
       if (restricted) {
         preventTurn();
         return;
+      }
+      if (verse != null) {
+        zoom.value = Matrix4.identity();
+        bloc.add(RevealVerse(n, verse));
+        if (n == p.page) return;
       }
       if (!motion || (n - p.page).abs() > 1) {
         pager.jumpToPage(n - 1);
@@ -122,32 +134,24 @@ class ReaderBook extends HookWidget {
       }
     }
 
-    final nextPage = context.select(
-      (QuranAudioBloc audio) => audio.state.nextPage,
-    );
-    useEffect(() {
-      if (nextPage == null ||
-          nextPage != p.page + 1 ||
-          flipping ||
-          restricted) {
-        return null;
-      }
-      // Wait for a concurrent side flip and for the listening guard to reset.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!context.mounted ||
-            !pager.hasClients ||
-            bloc.state.flipping ||
-            bloc.state.position.page != p.page ||
-            context.read<QuranAudioBloc>().state.nextPage != nextPage) {
-          return;
-        }
-        go(nextPage);
-      });
-      return null;
-    }, [nextPage, p.page, flipping, restricted]);
-
     return MultiBlocListener(
       listeners: [
+        BlocListener<QuranReaderBloc, ReaderState>(
+          listenWhen: (a, b) => a.position.page != b.position.page,
+          listener: (_, s) {
+            if (pager.hasClients &&
+                pager.page?.round() == s.position.page - 1) {
+              return;
+            }
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted &&
+                  pager.hasClients &&
+                  bloc.state.position.page == s.position.page) {
+                pager.jumpToPage(s.position.page - 1);
+              }
+            });
+          },
+        ),
         BlocListener<ListeningGuard, int>(
           listenWhen: (_, count) => count >= ListeningGuard.threshold,
           listener: (c, _) => ListeningDialog.open(c),
@@ -160,21 +164,6 @@ class ReaderBook extends HookWidget {
                   b.status == Playback.idle ||
                   (guard.locked && a.recording != null && b.recording == null)),
           listener: (_, _) => guard.add(ListeningReset()),
-        ),
-        BlocListener<QuranReaderBloc, ReaderState>(
-          listenWhen: (before, after) =>
-              before.position.page != after.position.page ||
-              (before.current == null &&
-                  (after.current != null ||
-                      before.errors[before.position.page] !=
-                          after.errors[after.position.page])),
-          listener: (c, s) => c.read<QuranAudioBloc>().add(
-            AudioPageChanged(
-              s.current?.refs,
-              page: s.position.page,
-              error: s.errors[s.position.page],
-            ),
-          ),
         ),
         BlocListener<QuranReaderBloc, ReaderState>(
           listenWhen: (a, b) => !a.storageError && b.storageError,
@@ -256,7 +245,8 @@ class ReaderBook extends HookWidget {
               ),
             ),
           ),
-          if (controls && !flipping) ReaderControls(go: go),
+          ReaderControlsOverlay(go: go),
+          const Positioned(top: 0, left: 0, right: 0, child: PlaybackBanner()),
         ],
       ),
     );
@@ -289,7 +279,7 @@ class PageRotation extends HookWidget {
       ),
     );
     final reverse = RepaintBoundary(
-      child: ReaderPaper(number: number, back: true),
+      child: WoodTheme(child: ReaderPaper(number: number, back: true)),
     );
     return AnimatedBuilder(
       animation: animation,

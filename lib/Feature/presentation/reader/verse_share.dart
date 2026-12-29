@@ -4,12 +4,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/reader/haptics.dart';
 import '../../../core/localization.dart';
 import '../../../core/reader/design.dart';
 import '../../domain/reader/reader.dart';
 import 'failure_label.dart';
 import 'reader_bloc.dart';
 import 'verse_card.dart';
+import 'wood_surface.dart';
 
 sealed class _Event {}
 
@@ -104,7 +106,7 @@ class VerseShareDialog extends StatelessWidget {
       context: context,
       builder: (_) => BlocProvider(
         create: (_) => _CardBloc(reader, page, ref, credit, dark),
-        child: VerseShareDialog._(ref),
+        child: WoodTheme(child: VerseShareDialog._(ref)),
       ),
     );
   }
@@ -139,7 +141,7 @@ class VerseShareDialog extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: LocaleKeys.close.tr(context: context),
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: hapticTap(() => Navigator.pop(context)),
                     icon: const Icon(Icons.close_rounded),
                   ),
                 ],
@@ -160,7 +162,9 @@ class VerseShareDialog extends StatelessWidget {
               else if (state.busy)
                 const AspectRatio(
                   aspectRatio: .8,
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(
+                    child: WoodLoader(icon: Icons.ios_share_rounded),
+                  ),
                 ),
               if (state.failed || state.failure != null)
                 Padding(
@@ -192,9 +196,11 @@ class VerseShareDialog extends StatelessWidget {
                     ),
                 ],
                 selected: {state.dark},
-                onSelectionChanged: state.busy
-                    ? null
-                    : (value) => bloc.add(_Preview(value.single)),
+                onSelectionChanged: hapticChoice<Set<bool>>(
+                  state.busy
+                      ? null
+                      : (value) => bloc.add(_Preview(value.single)),
+                ),
               ),
               const SizedBox(height: R.m),
               Builder(
@@ -202,18 +208,20 @@ class VerseShareDialog extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(R.touch),
                   ),
-                  onPressed: state.busy
-                      ? null
-                      : () {
-                          if (bytes == null) {
-                            bloc.add(_Preview(state.dark));
-                            return;
-                          }
-                          final box = button.findRenderObject()! as RenderBox;
-                          bloc.add(
-                            _Share(box.localToGlobal(Offset.zero) & box.size),
-                          );
-                        },
+                  onPressed: hapticTap(
+                    state.busy
+                        ? null
+                        : () {
+                            if (bytes == null) {
+                              bloc.add(_Preview(state.dark));
+                              return;
+                            }
+                            final box = button.findRenderObject()! as RenderBox;
+                            bloc.add(
+                              _Share(box.localToGlobal(Offset.zero) & box.size),
+                            );
+                          },
+                  ),
                   icon: Icon(
                     bytes == null
                         ? Icons.refresh_rounded

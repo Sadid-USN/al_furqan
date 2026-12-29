@@ -4,7 +4,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../common/al_frurqan_loader.dart';
+import '../../../core/reader/haptics.dart';
 import '../../../common/assets.dart';
 import '../../../core/reader/design.dart';
 import '../../../core/localization.dart';
@@ -16,6 +16,7 @@ import 'audio_bloc.dart';
 import 'controls.dart';
 import 'ornament.dart';
 import 'verse_selection.dart';
+import 'wood_surface.dart';
 
 class ReaderPaper extends StatelessWidget {
   const ReaderPaper({
@@ -309,12 +310,22 @@ class Original extends StatelessWidget {
         );
       },
     );
-    // The bundled Mushaf fonts have only regular outlines. iOS Bold Text
-    // otherwise synthesizes heavier strokes, including the vowel marks.
-    if (!MediaQuery.boldTextOf(context)) return page;
+    return _RegularArabic(child: page);
+  }
+}
+
+/// Both Mushaf fonts have regular outlines only. Synthetic bold also
+/// thickens vowel marks. Preserve the user's text scaling and translation style.
+class _RegularArabic extends StatelessWidget {
+  const _RegularArabic({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!MediaQuery.boldTextOf(context)) return child;
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(boldText: false),
-      child: page,
+      child: child,
     );
   }
 }
@@ -398,7 +409,8 @@ class ArabicLine extends StatelessWidget {
   final double diameter;
   @override
   Widget build(BuildContext context) {
-    final selected = context.watch<VerseSelectionBloc>().state;
+    final focus = context.select((QuranReaderBloc b) => b.state.focus);
+    final selected = context.watch<VerseSelectionBloc>().state ?? focus?.ref;
     final active = context.select((QuranAudioBloc b) {
       final ref = b.state.active;
       return ref != null && words.any((w) => w.ref == ref)
@@ -559,7 +571,7 @@ class LoadStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: error == null
-        ? loader ?? const AlFrurqanLoader()
+        ? loader ?? const WoodLoader()
         : SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -569,9 +581,9 @@ class LoadStatus extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 TextButton(
-                  onPressed:
-                      retry ??
-                      () => context.read<QuranReaderBloc>().add(Retry()),
+                  onPressed: hapticTap(
+                    retry ?? () => context.read<QuranReaderBloc>().add(Retry()),
+                  ),
                   child: Text(LocaleKeys.retry.tr(context: context)),
                 ),
               ],
@@ -636,48 +648,45 @@ class ReversePage extends StatelessWidget {
                                 Menu.translation,
                                 Menu.tafsir,
                               ])
-                                ChoiceChip(
-                                  label: Text(
-                                    (menu == Menu.translation
-                                            ? LocaleKeys.translationTab
-                                            : LocaleKeys.tafsir)
-                                        .tr(context: context),
-                                  ),
+                                WoodChoice(
+                                  label:
+                                      (menu == Menu.translation
+                                              ? LocaleKeys.translationTab
+                                              : LocaleKeys.tafsir)
+                                          .tr(context: context),
                                   selected: type == menu,
-                                  showCheckmark: false,
-                                  selectedColor: context.colors.primary,
-                                  backgroundColor: context.colors.surface,
-                                  labelStyle: TextStyle(
-                                    color: type == menu
-                                        ? context.colors.onPrimary
-                                        : context.colors.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  shape: const StadiumBorder(),
-                                  side: BorderSide(
-                                    color: type == menu
-                                        ? context.colors.primary
-                                        : context.colors.outline,
-                                  ),
-                                  onSelected: (_) => showChoices(context, menu),
+                                  onTap: () => showChoices(context, menu),
                                 ),
                             ],
                           ),
                         if (!parallel) const SizedBox(height: R.m),
-                        Material(
-                          color: context.colors.primary.withValues(alpha: .07),
-                          borderRadius: BorderRadius.circular(R.l),
+                        WoodControl(
+                          card: true,
                           child: ListTile(
+                            iconColor: context.colors.woodInk,
+                            textColor: context.colors.woodInk,
                             leading: Icon(
                               type == Menu.translation
                                   ? Icons.translate
                                   : Icons.auto_stories_outlined,
-                              color: context.colors.primary,
                             ),
-                            title: Text(edition.name),
-                            subtitle: Text(context.language(edition.language)),
+                            title: Text(
+                              edition.name,
+                              style: theme.titleMedium?.copyWith(
+                                color: context.colors.woodInk,
+                                fontFamily: R.librarySerif,
+                                fontFamilyFallback: R.libraryFallback,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              context.language(edition.language),
+                              style: theme.bodyMedium?.copyWith(
+                                color: context.colors.woodInk,
+                              ),
+                            ),
                             trailing: const Icon(Icons.expand_more),
-                            onTap: () => showChoices(context, type),
+                            onTap: hapticTap(() => showChoices(context, type)),
                           ),
                         ),
                       ],
@@ -687,7 +696,10 @@ class ReversePage extends StatelessWidget {
                 if (entries == null)
                   SliverFillRemaining(
                     hasScrollBody: false,
-                    child: LoadStatus(error: state.reverseError),
+                    child: LoadStatus(
+                      error: state.reverseError,
+                      loader: const WoodLoader(),
+                    ),
                   )
                 else
                   SliverList.builder(
@@ -746,10 +758,12 @@ class ReversePage extends StatelessWidget {
                                       case final opening?)
                                     LayoutBuilder(
                                       builder: (_, box) => Center(
-                                        child: Basmala(
-                                          source: opening,
-                                          width: box.maxWidth,
-                                          height: R.playSize,
+                                        child: _RegularArabic(
+                                          child: Basmala(
+                                            source: opening,
+                                            width: box.maxWidth,
+                                            height: R.playSize,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -769,10 +783,33 @@ class ReversePage extends StatelessWidget {
           ),
         ),
         if (!parallel)
-          TextButton.icon(
-            onPressed: () => context.read<QuranReaderBloc>().add(Flip()),
-            icon: const Icon(Icons.menu_book_outlined),
-            label: Text(LocaleKeys.original.tr(context: context)),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: R.xs,
+              horizontal: R.s,
+            ),
+            child: WoodControl(
+              accent: true,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: context.colors.woodOnKey,
+                  padding: const EdgeInsets.symmetric(horizontal: R.xl),
+                  textStyle: theme.labelLarge?.copyWith(
+                    fontFamily: R.librarySerif,
+                    fontFamilyFallback: R.libraryFallback,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onPressed: hapticTap(
+                  () => context.read<QuranReaderBloc>().add(Flip()),
+                ),
+                icon: const Icon(Icons.menu_book_outlined),
+                label: Text(
+                  LocaleKeys.returnToMushaf.tr(context: context),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
           ),
       ],
     );
@@ -812,25 +849,27 @@ class _ParallelArabic extends StatelessWidget {
               ? context.paper.highlight
               : null,
         ),
-        child: Text.rich(
-          TextSpan(
-            children: [
-              for (final (i, word) in words.indexed) ...[
-                if (i > 0) const TextSpan(text: ' '),
-                spans[word] ?? TextSpan(text: word.text),
+        child: _RegularArabic(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                for (final (i, word) in words.indexed) ...[
+                  if (i > 0) const TextSpan(text: ' '),
+                  spans[word] ?? TextSpan(text: word.text),
+                ],
               ],
-            ],
-          ),
-          textDirection: TextDirection.rtl,
-          style: TextStyle(
-            inherit: false,
-            fontFamily: mushaf == Mushaf.kfgqpc
-                ? ReaderAssets.hafs
-                : ReaderAssets.font,
-            fontSize: R.parallelArabic,
-            fontWeight: FontWeight.normal,
-            height: R.lineHeight,
-            color: context.paper.ink,
+            ),
+            textDirection: TextDirection.rtl,
+            style: TextStyle(
+              inherit: false,
+              fontFamily: mushaf == Mushaf.kfgqpc
+                  ? ReaderAssets.hafs
+                  : ReaderAssets.font,
+              fontSize: R.parallelArabic,
+              fontWeight: FontWeight.normal,
+              height: R.lineHeight,
+              color: context.paper.ink,
+            ),
           ),
         ),
       ),
@@ -877,23 +916,23 @@ class EditionChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final translation = menu == Menu.translation;
     final colors = context.colors;
-    return Material(
-      color: colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(R.radius),
-        side: BorderSide(color: colors.outline),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return WoodCard(
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(
           horizontal: R.l,
           vertical: R.s,
         ),
-        leading: CircleAvatar(
-          backgroundColor: colors.primary.withValues(alpha: .09),
-          child: Icon(
-            translation ? Icons.translate : Icons.auto_stories_outlined,
-            color: colors.primary,
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(R.m),
+          child: WoodSurface(
+            radius: R.m,
+            child: SizedBox.square(
+              dimension: R.handle,
+              child: Icon(
+                translation ? Icons.translate : Icons.auto_stories_outlined,
+                color: colors.woodInk,
+              ),
+            ),
           ),
         ),
         title: Text(
@@ -910,7 +949,7 @@ class EditionChoice extends StatelessWidget {
           ),
         ),
         trailing: Icon(Icons.chevron_right, color: colors.primary),
-        onTap: () => showChoices(context, menu),
+        onTap: hapticTap(() => showChoices(context, menu)),
       ),
     );
   }

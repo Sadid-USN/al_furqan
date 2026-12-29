@@ -1,4 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'verse_search.dart';
 part 'reader.freezed.dart';
 
 abstract final class Mushaf {
@@ -140,6 +142,7 @@ abstract class Position with _$Position {
     @Default(false) bool back,
     @Default(false) bool dark,
     @Default(false) bool tajweed,
+    @Default(true) bool bluetoothResume,
     @Default(false) bool informed,
     @Default(<int>{}) Set<int> marks,
     Edition? edition,
@@ -169,6 +172,7 @@ abstract interface class ReaderUpdates {
 typedef ListeningVerse = ({String arabic, String translation, String edition});
 
 abstract interface class ReaderRepository {
+  Future<List<VerseHit>> verseCatalog();
   Future<int> checkServer();
 
   int get selectedMushaf;

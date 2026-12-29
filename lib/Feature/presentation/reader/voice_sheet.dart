@@ -1,7 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/reader/design.dart';
+import 'reciter_tile.dart';
 import '../../../core/localization.dart';
 import '../../domain/reader/reader.dart';
 import 'voice_names.dart';
@@ -58,50 +58,12 @@ class VoiceRow extends StatelessWidget {
   final bool selected;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final text = Theme.of(context).textTheme;
-    return ReaderSearchRow(
-      active: selected,
-      verticalPadding: R.m,
-      onTap: () => Navigator.pop(context, voice),
-      badge: Icon(
-        selected ? Icons.graphic_eq : Icons.mic_none_outlined,
-        size: R.icon,
-        color: selected ? colors.onPrimary : colors.primary,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.voiceLabel(voice),
-                  style: text.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: selected ? colors.primary : colors.onSurface,
-                  ),
-                ),
-                if (style case final label?)
-                  Text(
-                    label,
-                    style: text.bodyMedium?.copyWith(color: colors.primary),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: R.s),
-          Icon(
-            selected ? Icons.check_circle : Icons.play_circle_outline,
-            color: colors.primary,
-            semanticLabel: (selected ? LocaleKeys.selected : LocaleKeys.play)
-                .tr(context: context),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ReciterTile(
+    voice: voice,
+    selected: selected,
+    detail: style,
+    onTap: () => Navigator.pop(context, voice),
+  );
 }
 
 String? voiceStyle(String? style) => switch (style?.toLowerCase()) {

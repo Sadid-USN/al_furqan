@@ -42,6 +42,12 @@ class FoundationRepository
   final ContentSync? sync;
   String get _base => api.client.options.baseUrl;
   Resource _layout;
+  @override
+  Future<List<VerseHit>> verseCatalog() async {
+    final source = sync ?? (throw Failure.unavailable);
+    return source.verseCatalog(_layout);
+  }
+
   String get _layoutKey => 'qf:mushaf:$_base';
   @override
   int get selectedMushaf => _layout.id;

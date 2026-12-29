@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/reader/haptics.dart';
 import '../../../core/localization.dart';
 import '../../../core/reader/design.dart';
 import '../../domain/reader/reader.dart';
@@ -10,6 +11,7 @@ import 'paper.dart' show LoadStatus, VerseNote;
 import 'verse_notes_bloc.dart';
 import 'verse_share.dart';
 import 'reader_bloc.dart';
+import 'wood_surface.dart';
 
 final class SelectVerse {
   const SelectVerse(this.ref);
@@ -57,7 +59,9 @@ class VerseSelectionDialog extends StatelessWidget {
         builder: (_) => BlocProvider(
           create: (_) => VerseNotesBloc(reader.repo)
             ..add(ReadVerseNotes(chapter, ref, reader.state.position.edition)),
-          child: VerseSelectionDialog(ref: ref, anchor: anchor),
+          child: WoodTheme(
+            child: VerseSelectionDialog(ref: ref, anchor: anchor),
+          ),
         ),
       );
       if (!context.mounted ||
@@ -91,7 +95,9 @@ class VerseSelectionDialog extends StatelessWidget {
       context: context,
       builder: (_) => BlocProvider.value(
         value: bloc,
-        child: _VerseReading(ref: ref, download: download),
+        child: WoodTheme(
+          child: _VerseReading(ref: ref, download: download),
+        ),
       ),
     );
   }
@@ -104,78 +110,90 @@ class VerseSelectionDialog extends StatelessWidget {
     return CustomSingleChildLayout(
       delegate: _VersePlacement(anchor, padding),
       child: Material(
-        color: context.paper.page,
+        color: colors.woodBase,
         elevation: R.s,
         shadowColor: colors.shadow.withAlpha(90),
         shape: StadiumBorder(side: BorderSide(color: colors.outline)),
         clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: R.s, vertical: R.xs),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: R.s),
-                  child: Text(
-                    ref.key,
-                    semanticsLabel: LocaleKeys.selectedVerse.tr(
-                      context: context,
-                      args: [ref.key],
-                    ),
-                    textDirection: TextDirection.ltr,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: colors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                IconButton.filled(
-                  style: IconButton.styleFrom(
-                    backgroundColor: colors.primary,
-                    foregroundColor: colors.onPrimary,
-                  ),
-                  tooltip: LocaleKeys.playFromVerse.tr(context: context),
-                  onPressed: () => Navigator.pop(context, VerseAction.fromHere),
-                  icon: const Icon(Icons.play_arrow_rounded),
-                ),
-                IconButton(
-                  tooltip: LocaleKeys.playOnlyVerse.tr(context: context),
-                  color: colors.primary,
-                  onPressed: () => Navigator.pop(context, VerseAction.only),
-                  icon: const Icon(Icons.looks_one_outlined),
-                ),
-                IconButton(
-                  color: colors.primary,
-                  tooltip: LocaleKeys.tafsir.tr(context: context),
-                  icon: const Icon(Icons.menu_book_rounded),
-                  onPressed: notes == null || notes.busy
-                      ? null
-                      : () => _read(context),
-                ),
-                if (notes?.error case final failure?)
-                  Tooltip(
-                    message: failure.labelKey.tr(context: context),
-                    child: Icon(
-                      Icons.error_outline,
-                      color: colors.error,
-                      size: R.icon,
+        child: WoodSurface(
+          radius: R.corner,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: R.s,
+              vertical: R.xs,
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: R.s),
+                    child: Text(
+                      ref.key,
+                      semanticsLabel: LocaleKeys.selectedVerse.tr(
+                        context: context,
+                        args: [ref.key],
+                      ),
+                      textDirection: TextDirection.ltr,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: colors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                IconButton(
-                  tooltip: LocaleKeys.shareVerse.tr(context: context),
-                  color: colors.primary,
-                  onPressed: () => VerseShareDialog.open(context, ref),
-                  icon: const Icon(Icons.ios_share_rounded, size: R.icon),
-                ),
-                IconButton(
-                  tooltip: LocaleKeys.close.tr(context: context),
-                  color: colors.onSurfaceVariant,
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded, size: R.icon),
-                ),
-              ],
+                  IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
+                    ),
+                    tooltip: LocaleKeys.playFromVerse.tr(context: context),
+                    onPressed: hapticTap(
+                      () => Navigator.pop(context, VerseAction.fromHere),
+                    ),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                  ),
+                  IconButton(
+                    tooltip: LocaleKeys.playOnlyVerse.tr(context: context),
+                    color: colors.primary,
+                    onPressed: hapticTap(
+                      () => Navigator.pop(context, VerseAction.only),
+                    ),
+                    icon: const Icon(Icons.looks_one_outlined),
+                  ),
+                  IconButton(
+                    color: colors.primary,
+                    tooltip: LocaleKeys.tafsir.tr(context: context),
+                    icon: const Icon(Icons.menu_book_rounded),
+                    onPressed: hapticTap(
+                      notes == null || notes.busy ? null : () => _read(context),
+                    ),
+                  ),
+                  if (notes?.error case final failure?)
+                    Tooltip(
+                      message: failure.labelKey.tr(context: context),
+                      child: Icon(
+                        Icons.error_outline,
+                        color: colors.error,
+                        size: R.icon,
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: LocaleKeys.shareVerse.tr(context: context),
+                    color: colors.primary,
+                    onPressed: hapticTap(
+                      () => VerseShareDialog.open(context, ref),
+                    ),
+                    icon: const Icon(Icons.ios_share_rounded, size: R.icon),
+                  ),
+                  IconButton(
+                    tooltip: LocaleKeys.close.tr(context: context),
+                    color: colors.onSurfaceVariant,
+                    onPressed: hapticTap(() => Navigator.pop(context)),
+                    icon: const Icon(Icons.close_rounded, size: R.icon),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -252,7 +270,7 @@ class _VerseReading extends StatelessWidget {
                 IconButton(
                   tooltip: LocaleKeys.close.tr(context: context),
                   icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: hapticTap(() => Navigator.pop(context)),
                 ),
               ],
             ),
@@ -261,6 +279,7 @@ class _VerseReading extends StatelessWidget {
                 child: SizedBox(
                   height: R.loaderSize + R.xxl,
                   child: LoadStatus(
+                    loader: const WoodLoader(),
                     error: notes.error,
                     retry: () => context.read<VerseNotesBloc>().add(download!),
                   ),

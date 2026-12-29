@@ -354,7 +354,7 @@ as Map<int, String>,
 /// @nodoc
 mixin _$Position {
 
- int get page; bool get back; bool get dark; bool get tajweed; bool get informed; Set<int> get marks; Edition? get edition; Voice? get voice;
+ int get page; bool get back; bool get dark; bool get tajweed; bool get bluetoothResume; bool get informed; Set<int> get marks; Edition? get edition; Voice? get voice;
 /// Create a copy of Position
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -366,20 +366,20 @@ $PositionCopyWith<Position> get copyWith => _$PositionCopyWithImpl<Position>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as Position;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Position&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.back, _this.back) || other.back == _this.back)&&(identical(other.dark, _this.dark) || other.dark == _this.dark)&&(identical(other.tajweed, _this.tajweed) || other.tajweed == _this.tajweed)&&(identical(other.informed, _this.informed) || other.informed == _this.informed)&&const DeepCollectionEquality().equals(other.marks, _this.marks)&&(identical(other.edition, _this.edition) || other.edition == _this.edition)&&(identical(other.voice, _this.voice) || other.voice == _this.voice));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Position&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.back, _this.back) || other.back == _this.back)&&(identical(other.dark, _this.dark) || other.dark == _this.dark)&&(identical(other.tajweed, _this.tajweed) || other.tajweed == _this.tajweed)&&(identical(other.bluetoothResume, _this.bluetoothResume) || other.bluetoothResume == _this.bluetoothResume)&&(identical(other.informed, _this.informed) || other.informed == _this.informed)&&const DeepCollectionEquality().equals(other.marks, _this.marks)&&(identical(other.edition, _this.edition) || other.edition == _this.edition)&&(identical(other.voice, _this.voice) || other.voice == _this.voice));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Position;
-  return Object.hash(runtimeType,_this.page,_this.back,_this.dark,_this.tajweed,_this.informed,const DeepCollectionEquality().hash(_this.marks),_this.edition,_this.voice);
+  return Object.hash(runtimeType,_this.page,_this.back,_this.dark,_this.tajweed,_this.bluetoothResume,_this.informed,const DeepCollectionEquality().hash(_this.marks),_this.edition,_this.voice);
 }
 
 @override
 String toString() {
   final _this = this as Position;
-  return 'Position(page: ${_this.page}, back: ${_this.back}, dark: ${_this.dark}, tajweed: ${_this.tajweed}, informed: ${_this.informed}, marks: ${_this.marks}, edition: ${_this.edition}, voice: ${_this.voice})';
+  return 'Position(page: ${_this.page}, back: ${_this.back}, dark: ${_this.dark}, tajweed: ${_this.tajweed}, bluetoothResume: ${_this.bluetoothResume}, informed: ${_this.informed}, marks: ${_this.marks}, edition: ${_this.edition}, voice: ${_this.voice})';
 }
 
 
@@ -390,7 +390,7 @@ abstract mixin class $PositionCopyWith<$Res>  {
   factory $PositionCopyWith(Position value, $Res Function(Position) _then) = _$PositionCopyWithImpl;
 @useResult
 $Res call({
- int page, bool back, bool dark, bool tajweed, bool informed, Set<int> marks, Edition? edition, Voice? voice
+ int page, bool back, bool dark, bool tajweed, bool bluetoothResume, bool informed, Set<int> marks, Edition? edition, Voice? voice
 });
 
 
@@ -407,12 +407,13 @@ class _$PositionCopyWithImpl<$Res>
 
 /// Create a copy of Position
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? page = null,Object? back = null,Object? dark = null,Object? tajweed = null,Object? informed = null,Object? marks = null,Object? edition = freezed,Object? voice = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? page = null,Object? back = null,Object? dark = null,Object? tajweed = null,Object? bluetoothResume = null,Object? informed = null,Object? marks = null,Object? edition = freezed,Object? voice = freezed,}) {
   return _then(Position(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as int,back: null == back ? _self.back : back // ignore: cast_nullable_to_non_nullable
 as bool,dark: null == dark ? _self.dark : dark // ignore: cast_nullable_to_non_nullable
 as bool,tajweed: null == tajweed ? _self.tajweed : tajweed // ignore: cast_nullable_to_non_nullable
+as bool,bluetoothResume: null == bluetoothResume ? _self.bluetoothResume : bluetoothResume // ignore: cast_nullable_to_non_nullable
 as bool,informed: null == informed ? _self.informed : informed // ignore: cast_nullable_to_non_nullable
 as bool,marks: null == marks ? _self.marks : marks // ignore: cast_nullable_to_non_nullable
 as Set<int>,edition: freezed == edition ? _self.edition : edition // ignore: cast_nullable_to_non_nullable
@@ -502,10 +503,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int page,  bool back,  bool dark,  bool tajweed,  bool informed,  Set<int> marks,  Edition? edition,  Voice? voice)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int page,  bool back,  bool dark,  bool tajweed,  bool bluetoothResume,  bool informed,  Set<int> marks,  Edition? edition,  Voice? voice)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Position() when $default != null:
-return $default(_that.page,_that.back,_that.dark,_that.tajweed,_that.informed,_that.marks,_that.edition,_that.voice);case _:
+return $default(_that.page,_that.back,_that.dark,_that.tajweed,_that.bluetoothResume,_that.informed,_that.marks,_that.edition,_that.voice);case _:
   return orElse();
 
 }
@@ -523,10 +524,10 @@ return $default(_that.page,_that.back,_that.dark,_that.tajweed,_that.informed,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int page,  bool back,  bool dark,  bool tajweed,  bool informed,  Set<int> marks,  Edition? edition,  Voice? voice)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int page,  bool back,  bool dark,  bool tajweed,  bool bluetoothResume,  bool informed,  Set<int> marks,  Edition? edition,  Voice? voice)  $default,) {final _that = this;
 switch (_that) {
 case _Position():
-return $default(_that.page,_that.back,_that.dark,_that.tajweed,_that.informed,_that.marks,_that.edition,_that.voice);case _:
+return $default(_that.page,_that.back,_that.dark,_that.tajweed,_that.bluetoothResume,_that.informed,_that.marks,_that.edition,_that.voice);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -543,10 +544,10 @@ return $default(_that.page,_that.back,_that.dark,_that.tajweed,_that.informed,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int page,  bool back,  bool dark,  bool tajweed,  bool informed,  Set<int> marks,  Edition? edition,  Voice? voice)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int page,  bool back,  bool dark,  bool tajweed,  bool bluetoothResume,  bool informed,  Set<int> marks,  Edition? edition,  Voice? voice)?  $default,) {final _that = this;
 switch (_that) {
 case _Position() when $default != null:
-return $default(_that.page,_that.back,_that.dark,_that.tajweed,_that.informed,_that.marks,_that.edition,_that.voice);case _:
+return $default(_that.page,_that.back,_that.dark,_that.tajweed,_that.bluetoothResume,_that.informed,_that.marks,_that.edition,_that.voice);case _:
   return null;
 
 }
@@ -558,13 +559,14 @@ return $default(_that.page,_that.back,_that.dark,_that.tajweed,_that.informed,_t
 
 
 class _Position implements Position {
-  const _Position({this.page = Mushaf.first, this.back = false, this.dark = false, this.tajweed = false, this.informed = false,  Set<int> marks = const <int>{}, this.edition, this.voice}): _marks = marks;
+  const _Position({this.page = Mushaf.first, this.back = false, this.dark = false, this.tajweed = false, this.bluetoothResume = true, this.informed = false,  Set<int> marks = const <int>{}, this.edition, this.voice}): _marks = marks;
   
 
 @override@JsonKey() final  int page;
 @override@JsonKey() final  bool back;
 @override@JsonKey() final  bool dark;
 @override@JsonKey() final  bool tajweed;
+@override@JsonKey() final  bool bluetoothResume;
 @override@JsonKey() final  bool informed;
  final  Set<int> _marks;
 @override@JsonKey() Set<int> get marks {
@@ -586,18 +588,18 @@ _$PositionCopyWith<_Position> get copyWith => __$PositionCopyWithImpl<_Position>
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Position&&(identical(other.page, page) || other.page == page)&&(identical(other.back, back) || other.back == back)&&(identical(other.dark, dark) || other.dark == dark)&&(identical(other.tajweed, tajweed) || other.tajweed == tajweed)&&(identical(other.informed, informed) || other.informed == informed)&&const DeepCollectionEquality().equals(other.marks, _marks)&&(identical(other.edition, edition) || other.edition == edition)&&(identical(other.voice, voice) || other.voice == voice));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Position&&(identical(other.page, page) || other.page == page)&&(identical(other.back, back) || other.back == back)&&(identical(other.dark, dark) || other.dark == dark)&&(identical(other.tajweed, tajweed) || other.tajweed == tajweed)&&(identical(other.bluetoothResume, bluetoothResume) || other.bluetoothResume == bluetoothResume)&&(identical(other.informed, informed) || other.informed == informed)&&const DeepCollectionEquality().equals(other.marks, _marks)&&(identical(other.edition, edition) || other.edition == edition)&&(identical(other.voice, voice) || other.voice == voice));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,page,back,dark,tajweed,informed,const DeepCollectionEquality().hash(_marks),edition,voice);
+    return Object.hash(runtimeType,page,back,dark,tajweed,bluetoothResume,informed,const DeepCollectionEquality().hash(_marks),edition,voice);
 }
 
 @override
 String toString() {
-    return 'Position(page: $page, back: $back, dark: $dark, tajweed: $tajweed, informed: $informed, marks: $marks, edition: $edition, voice: $voice)';
+    return 'Position(page: $page, back: $back, dark: $dark, tajweed: $tajweed, bluetoothResume: $bluetoothResume, informed: $informed, marks: $marks, edition: $edition, voice: $voice)';
 }
 
 
@@ -608,7 +610,7 @@ abstract mixin class _$PositionCopyWith<$Res> implements $PositionCopyWith<$Res>
   factory _$PositionCopyWith(_Position value, $Res Function(_Position) _then) = __$PositionCopyWithImpl;
 @override @useResult
 $Res call({
- int page, bool back, bool dark, bool tajweed, bool informed, Set<int> marks, Edition? edition, Voice? voice
+ int page, bool back, bool dark, bool tajweed, bool bluetoothResume, bool informed, Set<int> marks, Edition? edition, Voice? voice
 });
 
 
@@ -625,12 +627,13 @@ class __$PositionCopyWithImpl<$Res>
 
 /// Create a copy of Position
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? page = null,Object? back = null,Object? dark = null,Object? tajweed = null,Object? informed = null,Object? marks = null,Object? edition = freezed,Object? voice = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? page = null,Object? back = null,Object? dark = null,Object? tajweed = null,Object? bluetoothResume = null,Object? informed = null,Object? marks = null,Object? edition = freezed,Object? voice = freezed,}) {
   return _then(_Position(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as int,back: null == back ? _self.back : back // ignore: cast_nullable_to_non_nullable
 as bool,dark: null == dark ? _self.dark : dark // ignore: cast_nullable_to_non_nullable
 as bool,tajweed: null == tajweed ? _self.tajweed : tajweed // ignore: cast_nullable_to_non_nullable
+as bool,bluetoothResume: null == bluetoothResume ? _self.bluetoothResume : bluetoothResume // ignore: cast_nullable_to_non_nullable
 as bool,informed: null == informed ? _self.informed : informed // ignore: cast_nullable_to_non_nullable
 as bool,marks: null == marks ? _self._marks : marks // ignore: cast_nullable_to_non_nullable
 as Set<int>,edition: freezed == edition ? _self.edition : edition // ignore: cast_nullable_to_non_nullable

@@ -6,7 +6,11 @@ abstract interface class Recitation {
   Stream<Playback> get status;
   Stream<Duration> get position;
   Duration? get duration;
-  Future<void> start(Recording track);
+  Future<void> start(
+    Recording track, {
+    Duration offset = Duration.zero,
+    Future<bool> Function()? routeCheck,
+  });
   Future<void> pause();
   Future<void> resume();
   Future<void> seek(Duration value);
@@ -36,4 +40,42 @@ abstract interface class AudioStorage {
   Future<AudioSpace> space();
   Future<bool> wifi();
   Stream<bool> get wifiChanges;
+}
+
+typedef ListeningPoint = ({
+  int page,
+  int voice,
+  Verse ref,
+  Duration offset,
+  bool interrupted,
+});
+
+abstract interface class ListeningStore {
+  Future<ListeningPoint?> load();
+  Future<void> save(ListeningPoint? point);
+}
+
+enum TransportAction {
+  play,
+  pause,
+  stop,
+  previous,
+  next,
+  connected,
+  disconnected,
+}
+
+typedef TransportCommand = ({TransportAction action, Duration? seek});
+
+abstract interface class MediaControls {
+  Stream<TransportCommand> get commands;
+  void update(
+    Playback status,
+    Recording? track,
+    Duration position,
+    Duration? duration,
+    double speed, {
+    required bool previous,
+    required bool next,
+  });
 }
