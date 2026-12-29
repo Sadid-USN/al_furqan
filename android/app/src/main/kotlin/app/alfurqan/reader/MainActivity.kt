@@ -2,6 +2,7 @@ package app.alfurqan.reader
 
 import android.os.StatFs
 import android.content.Context
+import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.media.AudioManager
 import android.os.Handler
@@ -22,13 +23,15 @@ class MainActivity : AudioServiceActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BLUETOOTH_CHANNEL)
             .setMethodCallHandler { call, result ->
                 if (call.method == "configure") {
-                    val enabled = call.arguments == true
+                    val enabled = call.arguments == true &&
+                        (packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH) ||
+                            packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE))
                     val preferences = getSharedPreferences(BLUETOOTH_PREFS, MODE_PRIVATE)
                     val wasEnabled = preferences.getBoolean("enabled", false)
                     preferences.edit().putBoolean("enabled", enabled).apply()
                     if (enabled && !wasEnabled && android.os.Build.VERSION.SDK_INT >= 31 &&
                         checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) !=
-                            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            PackageManager.PERMISSION_GRANTED) {
                         requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 177)
                     }
                     result.success(null)

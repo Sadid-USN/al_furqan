@@ -1,7 +1,7 @@
 name: al_furqan
 description: Al-Furqan offline Quran reader for Quran Foundation.
 publish_to: none
-version: 1.0.0+28
+version: 1.0.1+30
 
 environment:
   sdk: ^3.14.0
