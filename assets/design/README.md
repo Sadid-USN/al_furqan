@@ -60,3 +60,40 @@ dart run flutter_launcher_icons
 В [ReaderPaper](../../lib/Feature/presentation/reader/paper.dart) верхнее поле рассчитывается по высоте полной страницы. На коротком развороте заголовок остаётся вверху, свободное место сохраняется под последним аятом. Заголовок, басмала и строки с аятами следуют друг за другом в порядке Content Sync. Для строк с признаком `center` используется горизонтальное центрирование.
 
 Для оценки интервалов использован предоставленный владельцем образец страницы 128. В сравнении с [Scheherazade New](https://software.sil.org/scheherazade/) форма букв и положение огласовок в Uthmanic Hafs визуально ближе к образцу. Для KFGQPC Hafs сохранён [шрифт соответствующего издания](https://api-docs.quran.foundation/docs/tutorials/fonts/font-rendering/).
+
+### Wood Style · Библиотека и чтецы
+
+[Утверждённый макет](screens/wood_library_concept.png). Поиск изданий использует `edition_sheet.dart`, `library_shelf.dart` и `book_cover.dart`. Общая строка с аватаркой в `reciter_tile.dart` используется в `reciters_view.dart` и `voice_sheet.dart`. Все файлы находятся в `lib/Feature/presentation/reader/`.
+
+Снимки Flutter из виджет-теста при ширине 390 логических пикселей с метаданными Quran Foundation. Тестовый шрифт и системные отступы могут отличаться от устройства.
+
+| Каталог | Светлый дуб | Тёмный орех |
+| --- | --- | --- |
+| Тафсиры | [PNG](screens/wood_tafsir_light.png) | [PNG](screens/wood_tafsir_dark.png) |
+| Переводы | [PNG](screens/wood_translation_light.png) | [PNG](screens/wood_translation_dark.png) |
+| Чтецы | [PNG](screens/wood_voices_light.png) | [PNG](screens/wood_voices_dark.png) |
+| Издание и переключатели | [PNG](screens/wood_card_light.png) | [PNG](screens/wood_card_dark.png) |
+| Возврат к Мусхафу | [PNG](screens/wood_back_light.png) | [PNG](screens/wood_back_dark.png) |
+| Аудиоплеер | [PNG](screens/wood_play_light.png) | [PNG](screens/wood_play_dark.png) |
+| Суры чтеца | [PNG](screens/wood_audio_details_light.png) | [PNG](screens/wood_audio_details_dark.png) |
+| Загрузка записей | [PNG](screens/wood_audio_download_light.png) | [PNG](screens/wood_audio_download_dark.png) |
+| Удаление одной суры | [PNG](screens/wood_audio_remove_one_light.png) | [PNG](screens/wood_audio_remove_one_dark.png) |
+| Удаление записей чтеца | [PNG](screens/wood_audio_remove_all_light.png) | [PNG](screens/wood_audio_remove_all_dark.png) |
+
+На снимках чтецов и загрузок объём памяти, сохранённые записи и названия Demo взяты из тестового хранилища. Элементы каталога находятся в `reciters_view.dart`, подтверждение загрузки в `reciter_details.dart`, диалоги удаления в `audio_downloads.dart`.
+
+### Настройки и навигация
+
+Снимки Flutter при ширине 390 логических пикселей. Использованы тестовые настройки и данные кэша.
+
+| Элемент | Светлый дуб | Тёмный орех |
+| --- | --- | --- |
+| Настройки | [PNG](screens/wood_settings_light.png) | [PNG](screens/wood_settings_dark.png) |
+| Выбор языка | [PNG](screens/wood_languages_light.png) | [PNG](screens/wood_languages_dark.png) |
+| Переход к странице | [PNG](screens/wood_jump_light.png) | [PNG](screens/wood_jump_dark.png) |
+| Поиск сур и аятов | [PNG](screens/wood_tabs_light.png) | [PNG](screens/wood_tabs_dark.png) |
+| О приложении | [PNG](screens/wood_about_light.png) | [PNG](screens/wood_about_dark.png) |
+
+### История поиска аятов
+
+[Светлая тема](screens/wood_verse_history_light.png) · [Тёмная тема](screens/wood_verse_history_dark.png). Снимки Flutter с тестовыми запросами. На вкладке аятов список под пустым полем открывает повторный поиск. За вывод отвечают `verse_results.dart` и `verse_history_list.dart`, за сохранение и удаление — `verse_history_bloc.dart` и `LocalVerseHistory` в `storage.dart`.

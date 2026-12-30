@@ -506,3 +506,76 @@ extension OfflineIndex on ContentSync {
     return decodeChapters({'chapters': chapters});
   }
 }
+
+extension SyncedVerseCatalog on ContentSync {
+  Future<List<VerseHit>> verseCatalog(Resource edition) async {
+    final rows = await store.access(
+      (database) => database.transaction((db) async {
+        // Older Android SQLite builds may lack JSON1. The canonical text
+        // and page lookup are available independently of alternate spelling.
+        const pages = """
+        FROM resources m JOIN resources w ON w.k=CAST(m.link AS TEXT)
+        WHERE w.scope=? AND w.kind='word'
+          AND m.scope=? AND m.kind='mushaf_word'
+      """;
+        final args = [scope(core), scope(edition)];
+        List<Map<String, Object?>> locations;
+        try {
+          locations = await db.rawQuery("""
+          SELECT chapter,ayah,MIN(page) AS page,group_concat(spelling,' ') AS spelling
+          FROM (
+            SELECT w.loc AS chapter,w.link AS ayah,m.loc AS page,
+              json_extract(w.payload,'\$.text_imlaei') AS spelling
+            $pages
+            ORDER BY w.loc,w.link,json_extract(w.payload,'\$.position')
+          ) GROUP BY chapter,ayah
+        """, args);
+        } on DatabaseException catch (e) {
+          if (!e.toString().contains('no such function: json_extract')) rethrow;
+          locations = await db.rawQuery("""
+          SELECT w.loc AS chapter,w.link AS ayah,MIN(m.loc) AS page
+          $pages GROUP BY w.loc,w.link
+        """, args);
+        }
+        final verses = await db.query(
+          'resources',
+          columns: ['payload'],
+          where: 'scope=? AND kind=?',
+          whereArgs: [scope(core), 'verse'],
+          orderBy: 'CAST(k AS INTEGER)',
+        );
+        return (locations, verses);
+      }),
+    );
+    return _indexVerses(rows.$1, rows.$2);
+  }
+}
+
+Future<List<VerseHit>> _indexVerses(
+  List<Map<String, Object?>> locations,
+  List<Map<String, Object?>> verses,
+) => Isolate.run(
+  () => checked(() {
+    if (verses.isEmpty || locations.isEmpty) throw Failure.unavailable;
+    final pages = {
+      for (final row in locations)
+        (surah: identifier(row['chapter']), ayah: identifier(row['ayah'])): row,
+    };
+    if (pages.length != verses.length) throw Failure.invalid;
+    return verses
+        .map((row) {
+          final v = jsonDecode(row['payload'] as String) as Json;
+          final ref = reference(v['verse_key']);
+          final location = pages.remove(ref) ?? (throw Failure.invalid);
+          final page = identifier(location['page']);
+          if (!Mushaf.valid(page)) throw Failure.invalid;
+          return VerseHit(
+            ref,
+            page,
+            requiredText(v['text_uthmani']),
+            spelling: location['spelling'] as String?,
+          );
+        })
+        .toList(growable: false);
+  }),
+);

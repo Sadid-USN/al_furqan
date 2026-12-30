@@ -43,15 +43,15 @@ class _ReciterDetails extends StatelessWidget {
         if (popped) context.read<QuranAudioBloc>().add(StopPreview());
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(LocaleKeys.chapters.tr(context: context)),
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          foregroundColor: colors.onSurface,
+        appBar: WoodAppBar(
+          title: LocaleKeys.chapters.tr(context: context),
           actions: [
             if (hasCopies)
               IconButton(
                 tooltip: LocaleKeys.deleteVoice.tr(context: context),
-                onPressed: busy ? null : () => confirmRemoval(context, voice),
+                onPressed: hapticTap(
+                  busy ? null : () => confirmRemoval(context, voice),
+                ),
                 icon: const Icon(Icons.delete_outline_rounded),
               ),
           ],
@@ -66,7 +66,7 @@ class _ReciterDetails extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _voiceName(voice),
+                        context.voiceLabel(voice),
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
@@ -128,14 +128,16 @@ class _ReciterDetails extends StatelessWidget {
                                   tooltip: LocaleKeys.removeSurah.tr(
                                     context: c,
                                   ),
-                                  onPressed: busy
-                                      ? null
-                                      : () => confirmRemoval(
-                                          c,
-                                          voice,
-                                          number: chapter.number,
-                                          title: title,
-                                        ),
+                                  onPressed: hapticTap(
+                                    busy
+                                        ? null
+                                        : () => confirmRemoval(
+                                            c,
+                                            voice,
+                                            number: chapter.number,
+                                            title: title,
+                                          ),
+                                  ),
                                   icon: DecoratedBox(
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
@@ -156,11 +158,13 @@ class _ReciterDetails extends StatelessWidget {
                               else if (!done)
                                 IconButton(
                                   tooltip: LocaleKeys.download.tr(context: c),
-                                  onPressed: busy
-                                      ? null
-                                      : () => c.read<DownloadBloc>().add(
-                                          SaveSurah(voice, chapter),
-                                        ),
+                                  onPressed: hapticTap(
+                                    busy
+                                        ? null
+                                        : () => c.read<DownloadBloc>().add(
+                                            SaveSurah(voice, chapter),
+                                          ),
+                                  ),
                                   icon: const Icon(Icons.download_rounded),
                                 ),
                             ],
@@ -206,23 +210,20 @@ class _ReciterDetails extends StatelessWidget {
                     '${current.chapter.transliteration} · ${download.completed}/${current.chapter.count}',
                   ),
                   TextButton.icon(
-                    onPressed: () =>
-                        context.read<DownloadBloc>().add(CancelAudio()),
+                    onPressed: hapticTap(
+                      () => context.read<DownloadBloc>().add(CancelAudio()),
+                    ),
                     icon: const Icon(Icons.close),
                     label: Text(LocaleKeys.stopDownload.tr(context: context)),
                   ),
                 ] else if (current == null && missing.isNotEmpty)
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(R.touch),
-                    ),
-                    icon: const Icon(Icons.download_for_offline_outlined),
+                  WoodAction(
+                    icon: Icons.download_for_offline_outlined,
+                    label:
+                        '${LocaleKeys.saveAll.tr(context: context)} · ${missing.length}',
                     onPressed: busy
                         ? null
                         : () => _confirmBatch(context, voice, missing),
-                    label: Text(
-                      '${LocaleKeys.saveAll.tr(context: context)} · ${missing.length}',
-                    ),
                   ),
               ],
             ),
@@ -245,13 +246,16 @@ Future<void> _confirmBatch(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: context.colors.surface,
-    showDragHandle: true,
+    backgroundColor: context.colors.woodSheet,
+    clipBehavior: Clip.antiAlias,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(R.corner)),
+    ),
     builder: (_) => BlocProvider.value(
       value: catalog,
       child: BlocProvider(
         create: (_) => DownloadOptionsBloc(),
-        child: _Confirmation(voice, chapters),
+        child: WoodTheme(child: _Confirmation(voice, chapters)),
       ),
     ),
   );
@@ -269,58 +273,91 @@ class _Confirmation extends StatelessWidget {
     final mobile = context.watch<DownloadOptionsBloc>().state;
     final space = context.watch<RecitersBloc>().state.space;
     final colors = context.colors;
+    final title = chapters.length == 1
+        ? chapters.first.transliteration
+        : LocaleKeys.saveChapters.tr(
+            context: context,
+            args: ['${chapters.length}'],
+          );
     return SafeArea(
+      top: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: R.xl, vertical: R.s),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircleAvatar(
-              radius: R.xxl,
-              backgroundColor: colors.primary.withAlpha(20),
-              child: Icon(
-                Icons.downloading_rounded,
-                size: R.xxl,
-                color: colors.primary,
-              ),
-            ),
-            const SizedBox(height: R.l),
-            Text(
-              chapters.length == 1
-                  ? chapters.first.transliteration
-                  : LocaleKeys.saveChapters.tr(
-                      context: context,
-                      args: ['${chapters.length}'],
+            WoodSurface(
+              radius: 0,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(R.l, R.s, R.l, R.l),
+                child: Column(
+                  children: [
+                    Container(
+                      width: R.handle,
+                      height: R.xs,
+                      decoration: BoxDecoration(
+                        color: colors.woodInk.withAlpha(100),
+                        borderRadius: BorderRadius.circular(R.xs),
+                      ),
                     ),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: R.s),
-            Text(recordingName(voice), textAlign: TextAlign.center),
-            const SizedBox(height: R.l),
-            _Capacity(space),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: Text(LocaleKeys.mobileData.tr(context: context)),
-              value: mobile,
-              onChanged: (v) =>
-                  context.read<DownloadOptionsBloc>().add(AllowMobile(v)),
-            ),
-            Text(
-              LocaleKeys.batchNote.tr(context: context),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: R.l),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(R.touch),
+                    const SizedBox(height: R.m),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.downloading_rounded, color: colors.woodInk),
+                        const SizedBox(width: R.s),
+                        Flexible(
+                          child: Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  fontFamily: R.librarySerif,
+                                  fontFamilyFallback: R.libraryFallback,
+                                  fontWeight: FontWeight.bold,
+                                  color: colors.woodInk,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: R.xs),
+                    Text(
+                      recordingName(context, voice),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: colors.woodInk),
+                    ),
+                  ],
+                ),
               ),
-              onPressed: () => Navigator.pop(context, mobile),
-              child: Text(LocaleKeys.startDownload.tr(context: context)),
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(LocaleKeys.cancelButton.tr(context: context)),
+            Padding(
+              padding: const EdgeInsets.all(R.l),
+              child: Column(
+                children: [
+                  _Capacity(space),
+                  WoodSwitchTile(
+                    title: Text(LocaleKeys.mobileData.tr(context: context)),
+                    value: mobile,
+                    onChanged: (v) =>
+                        context.read<DownloadOptionsBloc>().add(AllowMobile(v)),
+                  ),
+                  Text(
+                    LocaleKeys.batchNote.tr(context: context),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: R.l),
+                  WoodAction(
+                    icon: Icons.download_for_offline_outlined,
+                    label: LocaleKeys.startDownload.tr(context: context),
+                    onPressed: () => Navigator.pop(context, mobile),
+                  ),
+                  const SizedBox(height: R.s),
+                  TextButton(
+                    onPressed: hapticTap(() => Navigator.pop(context)),
+                    child: Text(LocaleKeys.cancelButton.tr(context: context)),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

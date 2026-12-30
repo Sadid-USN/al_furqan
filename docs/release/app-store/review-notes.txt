@@ -1,0 +1,46 @@
+Hello App Review Team,
+
+Thank you for reviewing Al-Furqan. Below are our answers to your seven questions under Guideline 2.1.
+
+1. Screen recording
+
+Please see the two-minute screen recording attached to our reply in App Store Connect.
+
+2. Purpose and audience
+
+Al-Furqan is a Quran reader for people who want to read the Arabic text, understand its meaning, or follow a recitation. Readers can compare a verse with a translation or commentary without losing their place in the printed page layout. They can also continue reading and listening offline after downloading the relevant material.
+
+3. Setup and review steps
+
+No account, credentials, invitation, or sample files are required. Please connect to the internet for the initial download.
+
+• Launch the app and wait for the Quran pages to finish downloading.
+• Tap the page once to reveal the controls. Tap the surah name at the top to choose a chapter. Swipe horizontally to change pages.
+• Double-tap the page to open its reverse side. Select and download a translation or tafsir (commentary). Double-tap again to return. Tap the translation icon next to Settings to read each verse with its translation.
+• Open the bottom player, choose a reciter and tap Play. Press and hold a verse to start playback from that verse. Use Settings > Reciters to download recordings for offline listening.
+• Use Settings to change the interface language, select a Mushaf edition or enable Tajweed colors.
+
+There is no account creation, login, or account deletion flow. The app has no user posts, public feed, or chat. Sharing a verse card opens the system share sheet. Al-Furqan does not publish user content.
+
+4. External services and tools
+
+The app is built with Flutter. Our HTTPS backend, hosted on DigitalOcean, authenticates with the Quran Foundation Content API v4 and uses Content Sync to provide Quran text, page layouts, translations, tafsir and recitation metadata. The app streams or downloads recordings directly from audio hosts specified by the provider, including verses.quran.foundation and mirrors.quranicaudio.com. The app uses no third-party user login, payment processor, or AI service.
+
+5. Regional availability
+
+The app offers the same features and content catalog in all territories where we distribute it. The interface language follows the device language when supported and can be changed in Settings. Users select their preferred Quran translation separately.
+
+6. Content rights
+
+Al-Furqan has production API access from Quran Foundation. We use the content under the Quran Foundation Developer Terms. Sections 2.1 and 2.2 describe the API license and permission to display content within the app, subject to the terms.
+
+https://api-docs.quran.foundation/legal/developer-terms/
+
+The source is identified in Settings > About the app. Downloaded audio is kept in private app storage for offline playback. Recordings are not offered for sale or export.
+
+7. In-App Purchases
+
+Al-Furqan is free. There are no in-app purchases, subscriptions, paywalls or external purchases. All features, including downloads, are available without payment.
+
+Thank you,
+Sadid Idibekov

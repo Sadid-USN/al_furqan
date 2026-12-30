@@ -3,6 +3,13 @@
 // ignore_for_file: constant_identifier_names
 
 abstract class  LocaleKeys {
+  static const verseByVerse = 'verseByVerse';
+  static const returnToMushaf = 'returnToMushaf';
+  static const supportPage = 'supportPage';
+  static const offlinePolicy = 'offlinePolicy';
+  static const browserUnavailable = 'browserUnavailable';
+  static const privacyPolicy = 'privacyPolicy';
+  static const privacyBody = 'privacyBody';
   static const checkServer = 'checkServer';
   static const serverOk = 'serverOk';
   static const diagnostics = 'diagnostics';
@@ -46,11 +53,16 @@ abstract class  LocaleKeys {
   static const tafsir = 'tafsir';
   static const source = 'source';
   static const voice = 'voice';
+  static const bluetoothResume = 'bluetoothResume';
   static const reciters = 'reciters';
   static const voiceSearch = 'voiceSearch';
   static const murattal = 'murattal';
   static const mujawwad = 'mujawwad';
   static const muallim = 'muallim';
+  static const voiceSearchVerse = 'voiceSearchVerse';
+  static const finishVoice = 'finishVoice';
+  static const speechUnavailable = 'speechUnavailable';
+  static const verses = 'verses';
   static const chapters = 'chapters';
   static const makkah = 'makkah';
   static const madinah = 'madinah';
@@ -84,6 +96,7 @@ abstract class  LocaleKeys {
   static const close = 'close';
   static const audio = 'audio';
   static const storage = 'storage';
+  static const noInternet = 'noInternet';
   static const offline = 'offline';
   static const localUsb = 'localUsb';
   static const localNetwork = 'localNetwork';
@@ -97,6 +110,8 @@ abstract class  LocaleKeys {
   static const translationHint = 'translationHint';
   static const tafsirHint = 'tafsirHint';
   static const editionSearch = 'editionSearch';
+  static const recentVerseSearches = 'recentVerseSearches';
+  static const clearVerseHistory = 'clearVerseHistory';
   static const clearSearch = 'clearSearch';
   static const noMatches = 'noMatches';
   static const trySearch = 'trySearch';
@@ -201,6 +216,7 @@ abstract class  LocaleKeys {
   static const language_urdu = 'language.urdu';
   static const language_uzbek = 'language.uzbek';
   static const language_vietnamese = 'language.vietnamese';
+  static const language_yau = 'language.yau';
   static const language_yoruba = 'language.yoruba';
   static const language = 'language';
   static const aboutApp = 'aboutApp';

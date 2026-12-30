@@ -12,7 +12,7 @@ Future<T> _parse<T>(String raw, T Function(Json) parse) =>
     Isolate.run(() => checked(() => parse(envelope(jsonDecode(raw)))));
 
 class FoundationRepository
-    implements ReaderRepository, ReaderUpdates, ReaderPreparation {
+    implements ReaderRepository, VoiceNames, ReaderUpdates, ReaderPreparation {
   @override
   Stream<Preparation?> get preparation =>
       sync?.progress
@@ -42,6 +42,12 @@ class FoundationRepository
   final ContentSync? sync;
   String get _base => api.client.options.baseUrl;
   Resource _layout;
+  @override
+  Future<List<VerseHit>> verseCatalog() async {
+    final source = sync ?? (throw Failure.unavailable);
+    return source.verseCatalog(_layout);
+  }
+
   String get _layoutKey => 'qf:mushaf:$_base';
   @override
   int get selectedMushaf => _layout.id;
@@ -267,6 +273,10 @@ class FoundationRepository
     }
     return list;
   }
+
+  @override
+  Future<Map<int, String>> voiceNames(String language) =>
+      _load('recitations/$language', decodeVoiceNames);
 
   @override
   Future<List<Voice>> voices(Verse ref) => _load('recitations', decodeVoices);

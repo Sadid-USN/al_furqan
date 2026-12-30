@@ -20,7 +20,8 @@ class ReaderPlayer implements Recitation {
   final _status = StreamController<Playback>.broadcast();
   late final StreamSubscription<PlayerState> _events;
   late final StreamSubscription<PlayerException> _errors;
-  ReaderPlayer({Interceptor? logger}) {
+  final void Function(Recording, Duration)? prepareBluetooth;
+  ReaderPlayer({Interceptor? logger, this.prepareBluetooth}) {
     if (logger != null) _http.interceptors.add(logger);
     _events = _player.playerStateStream.listen((s) {
       _status.add(switch (s.processingState) {
@@ -41,15 +42,30 @@ class ReaderPlayer implements Recitation {
   Duration? get duration => _player.duration;
 
   @override
-  Future<void> start(Recording track) async {
+  Future<void> start(
+    Recording track, {
+    Duration offset = Duration.zero,
+    Future<bool> Function()? routeCheck,
+  }) async {
+    if (routeCheck != null) {
+      if (!await routeCheck()) throw Failure.cancelled;
+      prepareBluetooth?.call(track, offset);
+    }
     await _player.stop();
     final session = await AudioSession.instance;
     await session.configure(const AudioSessionConfiguration.speech());
     final file = await RecordingFiles.file(track);
     if (await file.exists()) {
-      await _player.setFilePath(file.path);
+      await _player.setFilePath(file.path, initialPosition: offset);
     } else {
-      await _player.setAudioSource(_CdnSource(_http, track.url));
+      await _player.setAudioSource(
+        _CdnSource(_http, track.url),
+        initialPosition: offset,
+      );
+    }
+    if (routeCheck != null && !await routeCheck()) {
+      await _player.stop();
+      throw Failure.cancelled;
     }
     await resume();
   }

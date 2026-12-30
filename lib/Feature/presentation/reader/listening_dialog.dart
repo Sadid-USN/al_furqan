@@ -1,12 +1,14 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/reader/haptics.dart';
 import '../../../common/assets.dart';
 import '../../../core/localization.dart';
 import '../../../core/reader/design.dart';
 import '../../domain/reader/reader.dart';
 import 'failure_label.dart';
 import 'listening_guard.dart';
+import 'wood_surface.dart';
 
 final class _LoadVerse {}
 
@@ -41,14 +43,14 @@ class ListeningDialog extends StatelessWidget {
         listener: (c, _) {
           if (ModalRoute.of(c)?.isCurrent == true) Navigator.pop(c);
         },
-        child: ListeningDialog(locked: locked),
+        child: WoodTheme(child: ListeningDialog(locked: locked)),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final locale = context.locale.languageCode;
+    final locale = context.locale == AppLocales.russian ? 'ru' : 'en';
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     return Dialog(
@@ -106,7 +108,7 @@ class ListeningDialog extends StatelessWidget {
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(R.touch),
               ),
-              onPressed: () => Navigator.pop(context),
+              onPressed: hapticTap(() => Navigator.pop(context)),
               child: Text(LocaleKeys.understood.tr(context: context)),
             ),
           ],
@@ -167,7 +169,9 @@ class _VerseCard extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               TextButton(
-                onPressed: () => context.read<_QuoteBloc>().add(_LoadVerse()),
+                onPressed: hapticTap(
+                  () => context.read<_QuoteBloc>().add(_LoadVerse()),
+                ),
                 child: Text(LocaleKeys.retry.tr(context: context)),
               ),
             ] else

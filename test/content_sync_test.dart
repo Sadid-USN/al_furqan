@@ -204,7 +204,9 @@ void main() {
                       {
                         'verse_key': '1:$i',
                         'id': i,
-                        'text': book.tafsir && i == 2 ? '' : book.name,
+                        'text': book.tafsir && i == 2
+                            ? ''
+                            : '<p>${book.name}<sup foot_note=42>1</sup></p>',
                         if (book.tafsir) ...{
                           'group_tafsir_id': 1,
                           'group_verse_key_from': '1:1',
@@ -245,12 +247,12 @@ void main() {
         final chapter = (await offline.chapters()).first;
         expect(
           await offline.downloadedNote(chapter, (surah: 1, ayah: 2), book),
-          book.tafsir ? '1:1–1:2\nGroup' : book.name,
+          book.tafsir ? '1:1–1:2\nGroup¹' : '${book.name}¹',
         );
         final entries = await offline.notes(1, book);
         expect(
           entries[(surah: 1, ayah: 2)],
-          book.tafsir ? '1:1–1:2\nGroup' : book.name,
+          book.tafsir ? '1:1–1:2\nGroup¹' : '${book.name}¹',
         );
       }
       final next = (await offline.chapters())[1];

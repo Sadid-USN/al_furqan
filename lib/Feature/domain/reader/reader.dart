@@ -1,4 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'verse_search.dart';
 part 'reader.freezed.dart';
 
 abstract final class Mushaf {
@@ -74,6 +76,11 @@ typedef Chapter = ({
   int last,
 });
 typedef Edition = ({String id, String name, String language, bool tafsir});
+
+abstract interface class VoiceNames {
+  Future<Map<int, String>> voiceNames(String language);
+}
+
 typedef Voice = ({int id, String name, String? style});
 typedef Entry = ({Verse ref, String text, bool continues});
 typedef WordTime = ({int position, int start, int end});
@@ -135,6 +142,7 @@ abstract class Position with _$Position {
     @Default(false) bool back,
     @Default(false) bool dark,
     @Default(false) bool tajweed,
+    @Default(true) bool bluetoothResume,
     @Default(false) bool informed,
     @Default(<int>{}) Set<int> marks,
     Edition? edition,
@@ -164,6 +172,7 @@ abstract interface class ReaderUpdates {
 typedef ListeningVerse = ({String arabic, String translation, String edition});
 
 abstract interface class ReaderRepository {
+  Future<List<VerseHit>> verseCatalog();
   Future<int> checkServer();
 
   int get selectedMushaf;
@@ -207,7 +216,10 @@ class ReadPage {
 
 extension VerseReading on ReadPage {
   // Resolve page continuations before exporting. Never share a fragment.
-  Future<String> completeVerse(Leaf page, Verse ref) async {
+  Future<String> completeVerse(Leaf page, Verse ref) async =>
+      (await completeWords(page, ref)).map((w) => w.text).join(' ');
+
+  Future<List<Word>> completeWords(Leaf page, Verse ref) async {
     final words = page.words.where((w) => w.ref == ref).toList();
     if (words.isEmpty) throw Failure.unavailable;
     Future<List<Word>> part(int number) async {
@@ -242,6 +254,6 @@ extension VerseReading on ReadPage {
         throw Failure.invalid;
       }
     }
-    return words.take(words.length - 1).map((w) => w.text).join(' ');
+    return List.unmodifiable(words.take(words.length - 1));
   }
 }

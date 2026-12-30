@@ -19,6 +19,19 @@ final class Turn extends ReaderEvent {
   final int number;
 }
 
+final class ToggleParallel extends ReaderEvent {
+  const ToggleParallel([this.translation]);
+  final Edition? translation;
+}
+
+final class RevealVerse extends ReaderEvent {
+  const RevealVerse(this.page, this.ref);
+  final int page;
+  final Verse ref;
+}
+
+final class _ClearFocus extends ReaderEvent {}
+
 final class Flip extends ReaderEvent {}
 
 final class FlipDone extends ReaderEvent {}
@@ -36,6 +49,11 @@ final class Mark extends ReaderEvent {}
 
 final class SetTajweed extends ReaderEvent {
   const SetTajweed(this.enabled);
+  final bool enabled;
+}
+
+final class SetBluetoothResume extends ReaderEvent {
+  const SetBluetoothResume(this.enabled);
   final bool enabled;
 }
 
@@ -76,7 +94,8 @@ final class _Loaded extends ReaderEvent {
 }
 
 final class _Notes extends ReaderEvent {
-  const _Notes(this.version, this.items, this.error);
+  const _Notes(this.version, this.items, this.error, [this.arabic = const {}]);
+  final Map<Verse, List<Word>> arabic;
   final int version;
   final List<Entry>? items;
   final Failure? error;
@@ -97,8 +116,11 @@ abstract class ReaderState with _$ReaderState {
   const factory ReaderState({
     @Default(Position()) Position position,
     Preparation? preparation,
+    ({int page, Verse ref})? focus,
     @Default(false) bool ready,
     @Default(false) bool panels,
+    Edition? parallelEdition,
+    @Default({}) Map<Verse, List<Word>> arabic,
     @Default(false) bool flipping,
     @Default(false) bool pinned,
     @Default(false) bool storageError,
@@ -115,6 +137,7 @@ abstract class ReaderState with _$ReaderState {
     List<Entry>? entries,
     Failure? reverseError,
   }) = _ReaderState;
+  bool get parallel => parallelEdition != null;
   Leaf? get current => pages[position.page];
   List<Chapter> get filtered => chapters
       .where(
@@ -154,7 +177,7 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
   ReaderRepository get repo => read.repository;
   StreamSubscription<Preparation?>? _progress;
   StreamSubscription<void>? _changes;
-  Timer? _timer;
+  Timer? _timer, _focusTimer;
   int _version = 0, _menuVersion = 0;
   final _loading = <int>{};
   bool _accessibility = false;
@@ -269,14 +292,32 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
     final id = ++_version;
     final p = state.position;
     final leaf = state.current;
-    if (!p.back || p.edition == null || leaf == null || state.entries != null) {
+    final parallel = state.parallel;
+    if ((!p.back && !parallel) ||
+        p.edition == null ||
+        leaf == null ||
+        state.entries != null) {
       return;
     }
     try {
       final result = await read.reverse(leaf, p.edition!);
-      if (!isClosed) add(_Notes(id, result, null));
+      final arabic = <Verse, List<Word>>{};
+      if (parallel && !p.edition!.tafsir) {
+        for (final entry in result) {
+          if (isClosed || id != _version) return;
+          arabic[entry.ref] = await read.completeWords(leaf, entry.ref);
+        }
+      }
+      if (!isClosed) add(_Notes(id, result, null, arabic));
     } on Failure catch (e) {
       if (!isClosed) add(_Notes(id, null, e));
+    }
+  }
+
+  void _scheduleFocusClear(int page) {
+    _focusTimer?.cancel();
+    if (state.pages.containsKey(page)) {
+      _focusTimer = Timer(R.autoHide, () => add(_ClearFocus()));
     }
   }
 
@@ -288,11 +329,25 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
     switch (event) {
       case OpenReader() || Browse():
         return;
+      case RevealVerse(:final page, :final ref):
+        next = p.copyWith(back: false);
+        emit(
+          state.copyWith(
+            focus: (page: page, ref: ref),
+            panels: false,
+            parallelEdition: null,
+          ),
+        );
+        _scheduleFocusClear(page);
+      case _ClearFocus():
+        emit(state.copyWith(focus: null));
+        return;
       case Turn(:final number):
         if (!Mushaf.valid(number) || number == p.page || state.flipping) return;
         next = p.copyWith(page: number);
         emit(
           state.copyWith(
+            focus: state.focus?.page == number ? state.focus : null,
             pages: Map.of(state.pages)
               ..removeWhere((k, _) => (number - k).abs() > 1),
             errors: const {},
@@ -301,10 +356,35 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
           ),
         );
         reload = true;
+      case ToggleParallel(:final translation):
+        if (state.flipping ||
+            state.current == null ||
+            translation?.tafsir == true) {
+          return;
+        }
+        next = p.copyWith(back: false, edition: translation ?? p.edition);
+        emit(
+          state.copyWith(
+            parallelEdition: translation,
+            panels: false,
+            entries: null,
+            arabic: const {},
+            reverseError: null,
+          ),
+        );
+        reload = true;
       case Flip():
         if (state.flipping || state.current == null) return;
-        next = p.copyWith(back: !p.back);
-        emit(state.copyWith(flipping: true, panels: false, reverseError: null));
+        final edition = p.back ? state.parallelEdition ?? p.edition : p.edition;
+        next = p.copyWith(back: !p.back, edition: edition);
+        emit(
+          state.copyWith(
+            flipping: true,
+            entries: edition == p.edition ? state.entries : null,
+            panels: false,
+            reverseError: null,
+          ),
+        );
         reload = true;
       case FlipDone():
         emit(state.copyWith(flipping: false));
@@ -324,6 +404,8 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
         next = p.copyWith(marks: marks);
       case SetTajweed(:final enabled):
         next = p.copyWith(tajweed: enabled);
+      case SetBluetoothResume(:final enabled):
+        next = p.copyWith(bluetoothResume: enabled);
       case ToggleTheme():
         next = p.copyWith(dark: !p.dark);
       case Lookup(:final query):
@@ -332,8 +414,17 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
       case SelectVoice(:final value):
         next = p.copyWith(voice: value);
       case SelectEdition(:final value):
+        if (state.parallel && !p.back && value.tafsir) return;
         next = p.copyWith(edition: value);
-        emit(state.copyWith(entries: null, reverseError: null));
+        emit(
+          state.copyWith(
+            parallelEdition: state.parallel && !value.tafsir
+                ? value
+                : state.parallelEdition,
+            entries: null,
+            reverseError: null,
+          ),
+        );
         reload = true;
       case _Preparing(:final progress):
         if (state.current == null || progress == null) {
@@ -372,11 +463,18 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
                 : {...state.errors, n: error},
           ),
         );
+        if (state.focus?.page == n) _scheduleFocusClear(n);
         if (n == p.page && state.current != null) unawaited(_reverse());
         return;
       case _Notes(:final version, :final items, :final error):
         if (version == _version) {
-          emit(state.copyWith(entries: items, reverseError: error));
+          emit(
+            state.copyWith(
+              entries: items,
+              arabic: event.arabic,
+              reverseError: error,
+            ),
+          );
         }
         return;
       case _StorageError():
@@ -399,6 +497,7 @@ class QuranReaderBloc extends Bloc<ReaderEvent, ReaderState> {
   @override
   Future<void> close() async {
     _timer?.cancel();
+    _focusTimer?.cancel();
     await _progress?.cancel();
     await _changes?.cancel();
     await super.close();

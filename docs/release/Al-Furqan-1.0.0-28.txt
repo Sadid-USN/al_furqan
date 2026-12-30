@@ -1,0 +1,6 @@
+<en-US>
+Listen in the background and resume recitation when Bluetooth reconnects. Improved touch feedback and offline alerts.
+</en-US>
+<ru-RU>
+Слушайте Коран в фоне и продолжайте с места остановки при переподключении Bluetooth. Улучшили виброотклик и уведомления об отсутствии интернета.
+</ru-RU>

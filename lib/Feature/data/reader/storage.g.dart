@@ -30,6 +30,7 @@ SavedReader _$SavedReaderFromJson(Map<String, dynamic> json) => SavedReader(
     ),
   ),
   tajweed: json['tajweed'] as bool? ?? false,
+  bluetoothResume: json['bluetoothResume'] as bool? ?? true,
 );
 
 Map<String, dynamic> _$SavedReaderToJson(SavedReader instance) =>
@@ -39,6 +40,7 @@ Map<String, dynamic> _$SavedReaderToJson(SavedReader instance) =>
       'dark': instance.dark,
       'informed': instance.informed,
       'tajweed': instance.tajweed,
+      'bluetoothResume': instance.bluetoothResume,
       'marks': instance.marks.toList(),
       'edition': instance.edition == null
           ? null

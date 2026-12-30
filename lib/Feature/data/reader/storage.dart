@@ -16,6 +16,8 @@ class SavedReader {
   final bool back, dark, informed;
   @JsonKey(defaultValue: false)
   final bool tajweed;
+  @JsonKey(defaultValue: true)
+  final bool bluetoothResume;
   final Set<int> marks;
   final Edition? edition;
   final Voice? voice;
@@ -28,6 +30,7 @@ class SavedReader {
     this.edition,
     this.voice, {
     this.tajweed = false,
+    this.bluetoothResume = true,
   });
   factory SavedReader.fromJson(Json value) => _$SavedReaderFromJson(value);
   Json toJson() => _$SavedReaderToJson(this);
@@ -40,6 +43,7 @@ class SavedReader {
       back: back,
       dark: dark,
       tajweed: tajweed,
+      bluetoothResume: bluetoothResume,
       informed: informed,
       marks: marks,
       edition: edition,
@@ -161,6 +165,7 @@ extension SavePosition on ReaderStore {
         p.edition,
         p.voice,
         tajweed: p.tajweed,
+        bluetoothResume: p.bluetoothResume,
       ),
     ),
   );
@@ -178,4 +183,21 @@ Future<void> _schema(Database db) async {
   await db.execute(
     'CREATE TABLE online(id TEXT PRIMARY KEY,value TEXT NOT NULL,expires INTEGER NOT NULL)',
   );
+}
+
+class LocalVerseHistory implements VerseHistoryStore {
+  const LocalVerseHistory(this.store);
+  final ReaderStore store;
+  static const _key = 'qf:verse-search-history';
+
+  @override
+  Future<List<String>> recentQueries() async {
+    final raw = await store.read(_key);
+    if (raw == null) return const [];
+    return checked(() => List<String>.from(jsonDecode(raw) as List));
+  }
+
+  @override
+  Future<void> saveQueries(List<String> queries) =>
+      store.write(_key, jsonEncode(queries));
 }

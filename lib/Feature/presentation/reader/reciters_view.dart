@@ -1,16 +1,23 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/reader/haptics.dart';
 import '../../../core/localization.dart';
 import '../../../core/reader/design.dart';
 import '../../domain/reader/audio.dart';
 import '../../domain/reader/reader.dart';
+import 'voice_names.dart';
 import 'audio_bloc.dart';
 import 'audio_downloads.dart';
 import 'download_bloc.dart';
 import 'failure_label.dart';
 import 'reciters_bloc.dart';
+import 'reader_bloc.dart';
+import 'reciter_tile.dart';
 import 'voice_sheet.dart';
+import 'wood_surface.dart';
+import 'wood_search.dart';
 
 part 'reciter_details.dart';
 
@@ -62,10 +69,14 @@ class _Catalog extends StatelessWidget {
       for (final copy in copies.values) copy.voice.id: copy.voice,
       for (final voice in state.voices) voice.id: voice,
     }.values;
+    final chosen = context.select(
+      (QuranReaderBloc b) => b.state.position.voice?.id,
+    );
     final styles = voices.map((v) => v.style).whereType<String>().toSet();
     final shown = voices.where((v) {
       final haystack = [
         v.name,
+        context.voiceLabel(v),
         ?v.style,
         ?voiceStyle(v.style),
       ].join(' ').toLowerCase();
@@ -73,6 +84,7 @@ class _Catalog extends StatelessWidget {
           filter.query.split(RegExp(r'\s+')).every(haystack.contains);
     }).toList();
     return _AudioList<String>(
+      catalog: true,
       header: _Capacity(state.space),
       hint: LocaleKeys.voiceSearch,
       filters: {for (final style in styles) style: voiceStyle(style)!},
@@ -86,19 +98,11 @@ class _Catalog extends StatelessWidget {
             .where((e) => e.key.voice == voice.id)
             .fold<int>(0, (sum, e) => sum + e.value);
         final info = [?style, if (bytes != null && bytes > 0) _size(c, bytes)];
-        return ListTile(
-          title: Text(
-            _voiceName(voice),
-            style: Theme.of(c).textTheme.titleSmall,
-          ),
-          subtitle: info.isEmpty ? null : Text(info.join(' · ')),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _Sample(voice),
-              const Icon(Icons.chevron_right_rounded, size: R.icon),
-            ],
-          ),
+        return ReciterTile(
+          voice: voice,
+          selected: chosen == voice.id,
+          detail: info.isEmpty ? null : info.join(' · '),
+          sample: _Sample(voice),
           onTap: () {
             final catalog = c.read<RecitersBloc>();
             c.read<QuranAudioBloc>().add(StopPreview());
@@ -109,7 +113,7 @@ class _Catalog extends StatelessWidget {
                     BlocProvider.value(value: catalog),
                     BlocProvider(create: (_) => FilterBloc<AudioFilter>()),
                   ],
-                  child: _ReciterDetails(voice),
+                  child: WoodTheme(child: _ReciterDetails(voice)),
                 ),
               ),
             );
@@ -119,9 +123,6 @@ class _Catalog extends StatelessWidget {
     );
   }
 }
-
-String _voiceName(Voice v) =>
-    v.name.isEmpty ? '${LocaleKeys.voice.tr()} ${v.id}' : v.name;
 
 class _Sample extends StatelessWidget {
   const _Sample(this.voice);
@@ -140,25 +141,28 @@ class _Sample extends StatelessWidget {
         context: context,
       ),
       style: IconButton.styleFrom(
-        backgroundColor: context.colors.primary.withAlpha(20),
+        padding: EdgeInsets.zero,
         foregroundColor: context.colors.primary,
       ),
       icon: status == Playback.loading
           ? const SizedBox.square(
               dimension: R.icon,
-              child: CircularProgressIndicator(strokeWidth: R.trackHeight),
+              child: FittedBox(
+                child: WoodLoader(icon: Icons.volume_up_rounded),
+              ),
             )
-          : Icon(
-              active ? Icons.stop_rounded : Icons.volume_up_rounded,
-              size: R.icon,
+          : WoodPlayDisc(
+              icon: active ? Icons.stop_rounded : Icons.play_arrow_rounded,
             ),
-      onPressed: first == null
-          ? null
-          : () => context.read<QuranAudioBloc>().add(
-              active
-                  ? StopPreview()
-                  : PreviewVoice(voice, (surah: first.number, ayah: 1)),
-            ),
+      onPressed: hapticTap(
+        first == null
+            ? null
+            : () => context.read<QuranAudioBloc>().add(
+                active
+                    ? StopPreview()
+                    : PreviewVoice(voice, (surah: first.number, ayah: 1)),
+              ),
+      ),
     );
   }
 }
@@ -170,63 +174,73 @@ class _Capacity extends StatelessWidget {
   Widget build(BuildContext context) {
     final disk = space;
     final colors = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(R.radius),
-        border: Border.all(color: colors.outline),
-      ),
-      padding: const EdgeInsets.all(R.l),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.storage_rounded, color: colors.primary, size: R.icon),
-              const SizedBox(width: R.s),
-              Expanded(
-                child: Text(
-                  disk == null
-                      ? LocaleKeys.spaceMissing.tr(context: context)
-                      : LocaleKeys.spaceFree.tr(
-                          context: context,
-                          args: [
-                            _size(context, disk.free),
-                            _size(context, disk.total),
-                          ],
-                        ),
-                  style: Theme.of(context).textTheme.titleSmall,
+    return WoodControl(
+      card: true,
+      child: Padding(
+        padding: const EdgeInsets.all(R.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.storage_rounded,
+                  color: colors.woodKey,
+                  size: R.icon,
                 ),
+                const SizedBox(width: R.s),
+                Expanded(
+                  child: Text(
+                    disk == null
+                        ? LocaleKeys.spaceMissing.tr(context: context)
+                        : LocaleKeys.spaceFree.tr(
+                            context: context,
+                            args: [
+                              _size(context, disk.free),
+                              _size(context, disk.total),
+                            ],
+                          ),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: colors.woodInk,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (disk != null) ...[
+              const SizedBox(height: R.s),
+              LinearProgressIndicator(
+                value: disk.total > 0
+                    ? (1 - disk.free / disk.total).clamp(0, 1)
+                    : 0,
+                color: colors.woodKey,
+                borderRadius: BorderRadius.circular(R.s),
+                minHeight: R.s,
+                backgroundColor: colors.woodShade.withAlpha(55),
+              ),
+              const SizedBox(height: R.s),
+              Text(
+                LocaleKeys.audioSize.tr(
+                  context: context,
+                  args: [
+                    _size(context, disk.sizes.values.fold(0, (a, b) => a + b)),
+                  ],
+                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.woodInk),
               ),
             ],
-          ),
-          if (disk != null) ...[
-            const SizedBox(height: R.m),
-            LinearProgressIndicator(
-              value: 1 - disk.free / disk.total,
-              borderRadius: BorderRadius.circular(R.s),
-              minHeight: R.s,
-              backgroundColor: colors.primary.withAlpha(28),
-            ),
-            const SizedBox(height: R.s),
-            Text(
-              LocaleKeys.audioSize.tr(
-                context: context,
-                args: [
-                  _size(context, disk.sizes.values.fold(0, (a, b) => a + b)),
-                ],
-              ),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
-class _AudioList<T> extends StatelessWidget {
+class _AudioList<T> extends HookWidget {
   const _AudioList({
+    this.catalog = false,
     required this.header,
     required this.filters,
     required this.hint,
@@ -235,6 +249,7 @@ class _AudioList<T> extends StatelessWidget {
     this.loading = false,
     this.failure,
   });
+  final bool catalog;
   final Widget header;
   final Map<T, String> filters;
   final String hint;
@@ -245,6 +260,7 @@ class _AudioList<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final input = useTextEditingController();
     final bloc = context.read<FilterBloc<T>>();
     final selected = context.watch<FilterBloc<T>>().state.filter;
     final previewError = context.select(
@@ -261,22 +277,16 @@ class _AudioList<T> extends StatelessWidget {
               children: [
                 header,
                 const SizedBox(height: R.m),
-                TextField(
+                WoodSearchField(
+                  animatedCaret: true,
+                  controller: input,
+                  hint: hint.tr(context: context),
                   onChanged: (q) => bloc.add(SearchAudio(q)),
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: colors.surface,
-                    hintText: hint.tr(context: context),
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(R.l),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
                 ),
                 const SizedBox(height: R.s),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(vertical: R.xs),
                   child: Row(
                     children: [
                       for (final entry in <T?, String>{
@@ -284,20 +294,11 @@ class _AudioList<T> extends StatelessWidget {
                         ...filters,
                       }.entries)
                         Padding(
-                          padding: const EdgeInsets.only(right: R.s),
-                          child: ChoiceChip(
-                            label: Text(entry.value),
+                          padding: const EdgeInsetsDirectional.only(end: R.s),
+                          child: WoodChoice(
+                            label: entry.value,
                             selected: entry.key == selected,
-                            showCheckmark: false,
-                            selectedColor: colors.primary,
-                            backgroundColor: colors.surface,
-                            labelStyle: TextStyle(
-                              color: entry.key == selected
-                                  ? colors.onPrimary
-                                  : colors.onSurface,
-                            ),
-                            onSelected: (_) =>
-                                bloc.add(SelectFilter<T>(entry.key)),
+                            onTap: () => bloc.add(SelectFilter<T>(entry.key)),
                           ),
                         ),
                     ],
@@ -311,8 +312,9 @@ class _AudioList<T> extends StatelessWidget {
                     ),
                   ),
                   TextButton(
-                    onPressed: () =>
-                        context.read<RecitersBloc>().add(LoadCatalog()),
+                    onPressed: hapticTap(
+                      () => context.read<RecitersBloc>().add(LoadCatalog()),
+                    ),
                     child: Text(LocaleKeys.retry.tr(context: context)),
                   ),
                 ],
@@ -337,28 +339,12 @@ class _AudioList<T> extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(R.l, 0, R.l, R.xl),
           sliver: SliverList.builder(
             itemCount: count,
-            itemBuilder: (c, i) => Material(
-              color: colors.surface,
-              borderRadius: BorderRadius.vertical(
-                top: i == 0 ? const Radius.circular(R.radius) : Radius.zero,
-                bottom: i == count - 1
-                    ? const Radius.circular(R.radius)
-                    : Radius.zero,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  if (i > 0)
-                    Divider(
-                      height: R.rule,
-                      indent: R.l,
-                      endIndent: R.l,
-                      color: colors.outline.withAlpha(130),
-                    ),
-                  item(c, i),
-                ],
-              ),
-            ),
+            itemBuilder: (c, i) => catalog
+                ? item(c, i)
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: R.s),
+                    child: WoodCard(child: item(c, i)),
+                  ),
           ),
         ),
       ],

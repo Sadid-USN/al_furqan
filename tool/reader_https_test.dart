@@ -51,10 +51,40 @@ void main() {
           if (event.value case final value?) steps.add(value.step);
         });
         try {
-          const edition = (group: 'mushafs', id: Mushaf.defaultId);
           await sync.ensure(core);
-          await sync.ensure(edition);
-          expect((await sync.page(1, edition: edition))?.number, 1);
+          for (final id in Mushaf.supported) {
+            final edition = (group: 'mushafs', id: id);
+            await sync.ensure(edition);
+            expect((await sync.page(1, edition: edition))?.number, 1);
+            final index = await sync.verseCatalog(edition);
+            final starts = <Verse, int>{};
+            for (var n = Mushaf.first; n <= Mushaf.last; n++) {
+              final page = await sync.page(n, edition: edition);
+              for (final ref in page!.refs) {
+                starts.putIfAbsent(ref, () => n);
+              }
+            }
+            expect(index.map((h) => h.ref), orderedEquals(starts.keys));
+            for (final hit in index) {
+              expect(hit.page, starts[hit.ref], reason: hit.ref.key);
+            }
+            expect(
+              index.length,
+              chapters.fold<int>(0, (sum, c) => sum + c.count),
+            );
+            for (final hit in [
+              index.first,
+              VerseHit.find(index, '٢:٢٥٥').single,
+              index[index.length ~/ 2],
+              index.last,
+            ]) {
+              expect(VerseHit.find(index, hit.ref.key).single.ref, hit.ref);
+              expect(VerseHit.find(index, hit.text), contains(hit));
+              final leaf = await sync.page(hit.page, edition: edition);
+              expect(leaf!.refs, contains(hit.ref));
+            }
+            stdout.writeln('Verified ${index.length} verses for Mushaf $id');
+          }
           expect(steps.toList(), PreparationStep.values);
         } finally {
           await sub.cancel();

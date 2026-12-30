@@ -6,6 +6,7 @@ import '../../../core/localization.dart';
 import '../../../core/reader/design.dart';
 import '../../domain/reader/reader.dart';
 import 'reader_bloc.dart';
+import 'wood_surface.dart';
 
 class ReaderLoader extends StatelessWidget {
   const ReaderLoader({super.key});
@@ -71,7 +72,7 @@ class ReaderLoader extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const AlFrurqanLoader(),
+              if (step == null) const WoodLoader() else const AlFrurqanLoader(),
               const SizedBox(height: R.xl),
               Row(
                 spacing: R.xs,

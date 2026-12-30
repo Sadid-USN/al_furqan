@@ -2,19 +2,97 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Al-Furqan uses the microphone only when you tap voice search to dictate a verse in Arabic.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Convert spoken Arabic into a verse search query. Audio may be sent to Apple for recognition.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Al Furqan connects to your local reader server to load pages and audio.</string>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
+		<string>ak</string>
+		<string>am</string>
+		<string>ar</string>
+		<string>as</string>
+		<string>az</string>
+		<string>bg</string>
+		<string>bn</string>
+		<string>bs</string>
+		<string>ceb</string>
+		<string>ckb</string>
+		<string>cs</string>
+		<string>de</string>
+		<string>es</string>
+		<string>fa</string>
+		<string>fi</string>
+		<string>fil</string>
+		<string>fr</string>
+		<string>gu</string>
+		<string>ha</string>
+		<string>he</string>
+		<string>hi</string>
+		<string>hr</string>
+		<string>id</string>
+		<string>it</string>
+		<string>ja</string>
+		<string>ka</string>
+		<string>kk</string>
+		<string>km</string>
+		<string>kn</string>
+		<string>ko</string>
+		<string>ky</string>
+		<string>lg</string>
+		<string>ln</string>
+		<string>lt</string>
+		<string>mk</string>
+		<string>ml</string>
+		<string>mr</string>
+		<string>ms</string>
+		<string>nb</string>
+		<string>ne</string>
+		<string>nl</string>
+		<string>om</string>
+		<string>pa</string>
+		<string>pl</string>
+		<string>prs</string>
+		<string>ps</string>
+		<string>pt</string>
+		<string>rn</string>
+		<string>ro</string>
 		<string>ru</string>
+		<string>rw</string>
+		<string>sd</string>
+		<string>si</string>
+		<string>so</string>
+		<string>sq</string>
+		<string>sr</string>
+		<string>sv</string>
+		<string>sw</string>
+		<string>ta</string>
+		<string>te</string>
+		<string>tg</string>
+		<string>th</string>
+		<string>tr</string>
+		<string>tt</string>
+		<string>ug</string>
+		<string>uk</string>
+		<string>ur</string>
+		<string>uz</string>
+		<string>vi</string>
+		<string>yo</string>
+		<string>zh</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Al Furqan</string>
+	<string>Al-Furqan</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -22,7 +100,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>al_furqan</string>
+	<string>Al-Furqan</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -47,9 +125,7 @@
 					<key>UISceneConfigurationName</key>
 					<string>flutter</string>
 					<key>UISceneDelegateClassName</key>
-					<string>FlutterSceneDelegate</string>
-					<key>UISceneStoryboardFile</key>
-					<string>Main</string>
+					<string>ReaderSceneDelegate</string>
 				</dict>
 			</array>
 		</dict>
@@ -58,8 +134,6 @@
 	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
-	<key>UIMainStoryboardFile</key>
-	<string>Main</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

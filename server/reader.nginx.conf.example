@@ -6,6 +6,7 @@ location ^~ /reader/ {
     deny all;
     include /etc/al-furqan/reader-key.conf;
     proxy_pass_request_headers off;
+    proxy_set_header X-Reader-IP $remote_addr;
     proxy_set_header X-Sync-Checkpoint $http_x_sync_checkpoint;
     proxy_pass_request_body off;
     proxy_set_header Content-Length "";

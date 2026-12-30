@@ -56,7 +56,8 @@ export function foundation(
   const oauth = live
     ? "https://oauth2.quran.foundation/oauth2/token"
     : "https://prelive-oauth2.quran.foundation/oauth2/token";
-  let next = 0,
+  let blockedUntil = 0,
+    next = 0,
     expires = 0,
     token = "",
     pending: Promise<string> | undefined;
@@ -66,12 +67,25 @@ export function foundation(
     if (start - now > 5000) throw new Problem(429, "5");
     next = start + spacing;
     await sleep(start - now);
+    const remaining = blockedUntil - clock();
+    if (remaining > 0)
+      throw new Problem(429, String(Math.ceil(remaining / 1000)));
     const res = await send(url, {
       ...init,
       redirect: "error",
       signal: AbortSignal.timeout(45000),
     });
     if (!res.ok) {
+      if (res.status === 429) {
+        const retry = res.headers.get("retry-after") ?? "";
+        const now = clock();
+        const delay = /^\d{1,7}$/.test(retry)
+          ? Number(retry) * 1000
+          : Date.parse(retry) - now;
+        blockedUntil = Math.max(blockedUntil, now + (delay > 0 ? delay : 5000));
+        await res.body?.cancel();
+        throw new Problem(429, String(Math.ceil((blockedUntil - now) / 1000)));
+      }
       if (url === oauth) {
         const error = await res.json().catch(() => null);
         throw new OAuthProblem(
@@ -202,6 +216,12 @@ async function sync(get: Get, group: string, id: number, checkpoint: string) {
     path = s.next_page_url.slice("/api/v4/".length);
   }
 }
+const recitationLanguages = new Set(
+  "aa sq kab am ar ak as az bm bn ceb bs bg km ce zh hr cs prs dv nl en fi fr ff lg ka de gu ha he hi id it ja kn kk rw ko ckb ky ln lt mk mdh ms ml mrw mr mos ne nb om ps fa pl pt pa ro rn ru sr sd si so es sw sv fil tg ta tt te th tr ug uk ur uz vi yao yo".split(
+    " ",
+  ),
+);
+
 export async function reader(
   get: Get,
   path: string,
@@ -269,6 +289,14 @@ export async function reader(
       edition: edition.name,
       id: edition.id,
     };
+  }
+  const localized = /^recitations\/([a-z]{2,3})$/.exec(path);
+  if (localized && recitationLanguages.has(localized[1])) {
+    const { recitations } = await get(
+      "resources/recitations?language=" + localized[1],
+    );
+    requireValue(Array.isArray(recitations));
+    return { recitations };
   }
   if (["translations", "tafsirs", "recitations"].includes(path)) {
     const result = await get("resources/" + path);
