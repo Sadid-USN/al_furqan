@@ -612,6 +612,71 @@ void main() {
       throwsA(Failure.invalid),
     );
   });
+  testWidgets('share a saved translation, combined or Arabic only', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await t.pumpWidget(
+      MyApp(repository: LocalVerseBooks(), createPlayer: Player.new),
+    );
+    await t.pumpAndSettle();
+    await t.longPress(find.text('TEST2').at(2));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Share verse'));
+    await t.pumpAndSettle();
+    VerseCard preview() => t
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((v) => v.painter)
+        .whereType<VerseCard>()
+        .single;
+    final original = preview().text;
+    expect(CardTone.values.length, 6);
+    expect(CardTone.values.map((tone) => tone.page).toSet(), hasLength(6));
+    expect(preview().tone, CardTone.ivory);
+    expect(original, isNotEmpty);
+    expect(preview().translation, isNull);
+    await t.tap(find.text('Translation').last);
+    await t.pumpAndSettle();
+    expect(preview().text, isEmpty);
+    expect(preview().translation, 'Demo 1:3');
+    expect(preview().author, 'Demo');
+    await t.tap(find.byTooltip('Arabic + Translation'));
+    await t.pumpAndSettle();
+    expect(preview().text, original);
+    expect(preview().translation, 'Demo 1:3');
+    for (final tone in CardTone.values) {
+      await t.tap(find.byTooltip('${LocaleKeys.theme.tr()} ${tone.index + 1}'));
+      await t.pumpAndSettle();
+      expect(preview().tone, tone);
+    }
+    expect(t.takeException(), isNull);
+  });
+
+  test(
+    'card links match the app on each platform and long text is preserved',
+    () {
+      expect(
+        VerseStoreLinks.forPlatform(TargetPlatform.iOS),
+        endsWith('/id6852504313'),
+      );
+      expect(
+        VerseStoreLinks.forPlatform(TargetPlatform.android),
+        endsWith('id=app.alfurqan.reader'),
+      );
+      final card = VerseCard(
+        text: 'TEST ' * 140,
+        translation: 'Example ' * 130,
+        author: 'Demo',
+        caption: '1:3',
+        credit: 'Test',
+        mushaf: Mushaf.id,
+        tone: CardTone.sage,
+      );
+      expect(card.fitsBoth, isFalse);
+    },
+  );
+
   testWidgets('card exports distinct PNGs and grows for long verses', (
     t,
   ) async {
@@ -627,7 +692,7 @@ void main() {
           caption: 'Test 1:1',
           credit: 'Test',
           mushaf: Mushaf.id,
-          dark: dark,
+          tone: dark ? CardTone.dusk : CardTone.sage,
         ).png();
         final info = await ui.ImmutableBuffer.fromUint8List(png);
         final image = await ui.ImageDescriptor.encoded(info);
@@ -2155,6 +2220,26 @@ void main() {
         ).toSet(),
         hasLength(1),
       );
+      final marker = t.getSize(find.byType(VerseMarker).first);
+      expect(marker.width, lessThan(marker.height));
+      final paper = find.ancestor(
+        of: find.byType(Original),
+        matching: find.byType(ReaderPaper),
+      );
+      final background =
+          t
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: paper,
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      expect(background.color, Colors.white);
+      expect(background.gradient, isNull);
       expect(t.getTopLeft(find.text('440')).dx, lessThan(25));
       expect(
         Theme.of(t.element(find.byType(Original))).brightness,

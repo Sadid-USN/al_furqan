@@ -35,6 +35,8 @@ class ReaderPaper extends StatelessWidget {
     final error = context.select((QuranReaderBloc b) => b.state.errors[number]);
     final parallel = context.select((QuranReaderBloc b) => b.state.parallel);
     final paper = context.paper;
+    final original = !back && !parallel;
+    final whitePage = original && context.colors.brightness == Brightness.light;
     final folio = TextStyle(
       fontSize: R.folio,
       fontWeight: FontWeight.w600,
@@ -42,10 +44,16 @@ class ReaderPaper extends StatelessWidget {
     );
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [paper.edge, paper.page, paper.edge]),
+        color: whitePage ? context.mushafBackground : null,
+        gradient: whitePage
+            ? null
+            : LinearGradient(colors: [paper.edge, paper.page, paper.edge]),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: R.m, vertical: R.s),
+        padding: EdgeInsets.symmetric(
+          horizontal: original ? R.s : R.m,
+          vertical: R.s,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -240,7 +248,12 @@ class Original extends StatelessWidget {
         );
         // Use a full page as the reference even on the shorter opening spread.
         final inset = ((bounds.maxHeight - height * Mushaf.lines) / 2)
-            .clamp(0.0, width * R.maxPageInset)
+            .clamp(
+              0.0,
+              rows.length < Mushaf.lines
+                  ? height * R.bannerHeight / 2
+                  : width * R.maxPageInset,
+            )
             .toDouble();
         final preferred = height / R.mushafLineHeight;
         final diameter = height * R.markDiameter;
@@ -255,7 +268,7 @@ class Original extends StatelessWidget {
             fontWeight: FontWeight.normal,
             fontSize: preferred,
             height: R.textHeight,
-            color: c.paper.ink,
+            color: c.mushafInk,
             locale: Localizations.localeOf(c),
           ),
         );
@@ -352,7 +365,7 @@ TextStyle _pageStyle(
       var needed = line.length * size * R.lineGap;
       for (final word in line) {
         if (word.end) {
-          available -= diameter;
+          available -= diameter * R.markAspect;
         } else {
           painter.text = TextSpan(
             text: spans.containsKey(word) ? null : word.text,
@@ -460,26 +473,26 @@ class ArabicLine extends StatelessWidget {
                         ? context.paper.highlight
                         : context.paper.page.withAlpha(0),
                   ),
-                  child: word.end
-                      ? VerseMarker(text: word.text, size: diameter)
-                      : Transform.translate(
-                          offset: Offset(0, -size * R.verseLift),
-                          child: spans[word] != null
-                              ? Text.rich(
-                                  spans[word]!,
-                                  style: style,
-                                  textDirection: TextDirection.rtl,
-                                  textScaler: TextScaler.noScaling,
-                                  softWrap: false,
-                                )
-                              : Text(
-                                  word.text,
-                                  style: style,
-                                  textDirection: TextDirection.rtl,
-                                  textScaler: TextScaler.noScaling,
-                                  softWrap: false,
-                                ),
-                        ),
+                  child: Transform.translate(
+                    offset: Offset(0, -size * R.verseLift),
+                    child: word.end
+                        ? VerseMarker(text: word.text, size: diameter)
+                        : spans[word] != null
+                        ? Text.rich(
+                            spans[word]!,
+                            style: style,
+                            textDirection: TextDirection.rtl,
+                            textScaler: TextScaler.noScaling,
+                            softWrap: false,
+                          )
+                        : Text(
+                            word.text,
+                            style: style,
+                            textDirection: TextDirection.rtl,
+                            textScaler: TextScaler.noScaling,
+                            softWrap: false,
+                          ),
+                  ),
                 ),
               ),
             ),
@@ -495,13 +508,14 @@ class VerseMarker extends StatelessWidget {
   final double size;
   @override
   Widget build(BuildContext context) {
-    final ink = context.paper.ink;
-    return SizedBox.square(
-      dimension: size,
+    final ink = context.mushafInk;
+    return SizedBox(
+      width: size * R.markAspect,
+      height: size,
       child: CustomPaint(
-        painter: _VerseFrame(ink),
+        painter: _VerseFrame(ink, context.mushafBackground),
         child: Align(
-          alignment: const Alignment(0, .20),
+          alignment: const Alignment(0, .04),
           child: Text(
             text,
             textDirection: TextDirection.rtl,
@@ -524,43 +538,60 @@ class VerseMarker extends StatelessWidget {
 }
 
 class _VerseFrame extends CustomPainter {
-  const _VerseFrame(this.ink);
+  const _VerseFrame(this.ink, this.background);
+  final Color background;
   final Color ink;
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Symmetric engraving in a 100 × 100 viewBox. Leave the paper visible.
+    // One engraved cap, reflected around the digit baseline.
     canvas.save();
-    canvas.scale(size.width / 100);
+    canvas.scale(size.height / 100);
+    canvas.translate(39, 50);
     final pen = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = 1.65
+      ..strokeWidth = 1.9
       ..color = ink;
-    canvas.drawCircle(const Offset(50, 54), 34, pen);
-    final side = Path()
-      ..moveTo(50, 97)
-      ..cubicTo(27, 97, 8, 79, 8, 55)
-      ..quadraticBezierTo(5, 53, 1, 54)
-      ..quadraticBezierTo(7, 43, 4, 32)
-      ..quadraticBezierTo(14, 32, 20, 17)
-      ..quadraticBezierTo(25, 27, 18, 42)
-      ..quadraticBezierTo(13, 47, 8, 55)
-      ..moveTo(21, 24)
-      ..quadraticBezierTo(29, 15, 39, 13)
-      ..cubicTo(34, 3, 48, 0, 50, 10)
-      ..quadraticBezierTo(50, 14, 42, 20)
-      ..moveTo(39, 13)
-      ..lineTo(43, 19);
-    canvas.drawPath(side, pen);
-    canvas.translate(100, 0);
-    canvas.scale(-1, 1);
-    canvas.drawPath(side, pen);
+    canvas.drawCircle(Offset.zero, 37, pen);
+    final cap = Path()
+      ..moveTo(-36, -8)
+      ..quadraticBezierTo(-32, -28, -17, -34)
+      ..cubicTo(-15, -42, -6, -42, 0, -50)
+      ..cubicTo(6, -42, 15, -42, 17, -34)
+      ..quadraticBezierTo(32, -28, 36, -8)
+      ..cubicTo(27, -27, -27, -27, -36, -8)
+      ..close();
+    final scroll = Path()
+      ..moveTo(0, -22)
+      ..cubicTo(2, -36, 19, -35, 15, -27)
+      ..cubicTo(13, -23, 7, -26, 10, -29)
+      ..moveTo(16, -23)
+      ..cubicTo(22, -29, 30, -17, 23, -20)
+      ..moveTo(0, -34)
+      ..quadraticBezierTo(6, -38, 0, -43);
+    // Trace the scrolls in the paper colour.
+    final engraving = Paint()..color = ink;
+    final cut = Paint()
+      ..color = background
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    for (var n = 0; n < 2; n++) {
+      canvas.drawPath(cap, engraving);
+      canvas.save();
+      canvas.clipPath(cap);
+      for (var side = 0; side < 2; side++) {
+        canvas.drawPath(scroll, cut);
+        canvas.scale(-1, 1);
+      }
+      canvas.restore();
+      canvas.scale(1, -1);
+    }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_VerseFrame oldDelegate) => oldDelegate.ink != ink;
+  bool shouldRepaint(_VerseFrame oldDelegate) =>
+      oldDelegate.ink != ink || oldDelegate.background != background;
 }
 
 class LoadStatus extends StatelessWidget {

@@ -32,6 +32,7 @@ class QuranReaderPage extends HookWidget {
     }, [accessible]);
 
     return Scaffold(
+      backgroundColor: context.mushafBackground,
       body: SafeArea(
         child: BlocSelector<QuranReaderBloc, ReaderState, bool>(
           selector: (state) => state.ready,

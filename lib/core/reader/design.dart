@@ -48,20 +48,21 @@ abstract final class R {
   static const panelTravel = .65, panelFadeEnd = .45;
   static const perspective = .0012,
       lineHeight = 1.78,
-      mushafLineHeight = 1.69,
+      mushafLineHeight = 1.52,
       canvas = 640.0,
       searchSheetHeight = .86,
       handle = 40.0,
       emblem = 76.0,
       compactSheet = 280.0;
   // Optical offsets in em for the bundled Amiri Quran font.
-  static const verseLift = .2, maxLineRatio = .12, maxPageInset = .09;
+  static const verseLift = .2, maxLineRatio = .108, maxPageInset = .19;
   static const heading = 12.0, quarterStroke = .65, quarterInset = 1.5;
   static const parallelArabic = 28.0;
   static const tajweedEmblem = 24.0;
   static const folio = 14.0,
-      markDiameter = .66,
-      markText = .36,
+      markDiameter = .61,
+      markAspect = .78,
+      markText = .37,
       lineGap = .08,
       openingWidth = .51,
       openingSize = .40,
@@ -209,6 +210,11 @@ extension ReaderContext on BuildContext {
     };
   }
 
+  Color get mushafBackground =>
+      colors.brightness == Brightness.light ? Colors.white : paper.edge;
+  Color get mushafInk => colors.brightness == Brightness.light
+      ? const Color(0xff201e1c)
+      : paper.ink;
   Paper get paper => Theme.of(this).extension<Paper>()!;
   ColorScheme get colors => Theme.of(this).colorScheme;
 }
@@ -245,4 +251,56 @@ extension ReaderWood on ColorScheme {
   Color get woodLight => const Color(0xffffecd0);
   Color get woodShade => const Color(0xff30190e);
   Color get woodError => Color(_night ? 0xffffd4ca : 0xff711909);
+}
+
+/// The exported card keeps its own contrast independently of the reader theme.
+enum CardTone {
+  ivory(
+    Color(0xfffffcf5),
+    Color(0xfff3e7d0),
+    Color(0xff77552e),
+    Color(0xff35281e),
+  ),
+  sky(
+    Color(0xffdceffc),
+    Color(0xff99ccef),
+    Color(0xff295578),
+    Color(0xff182f43),
+  ),
+  sage(
+    Color(0xffddf5e9),
+    Color(0xff98d7bc),
+    Color(0xff27594d),
+    Color(0xff182f29),
+  ),
+  peach(
+    Color(0xffffe6d9),
+    Color(0xffffb591),
+    Color(0xff884f43),
+    Color(0xff422923),
+  ),
+  iris(
+    Color(0xffede6ff),
+    Color(0xffbca6ef),
+    Color(0xff585185),
+    Color(0xff2e294b),
+  ),
+  dusk(
+    Color(0xff28394c),
+    Color(0xff172637),
+    Color(0xffaaccdf),
+    Color(0xfff5f7fb),
+  );
+
+  const CardTone(this.page, this.edge, this.accent, this.ink);
+  final Color page, edge, accent, ink;
+}
+
+abstract final class VerseStoreLinks {
+  static const ios =
+      'https://apps.apple.com/us/app/al-furqan-the-holy-quran/id6852504313';
+  static const android =
+      'https://play.google.com/store/apps/details?id=app.alfurqan.reader';
+  static String forPlatform(TargetPlatform platform) =>
+      platform == TargetPlatform.iOS ? ios : android;
 }

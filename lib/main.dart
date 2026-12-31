@@ -41,6 +41,9 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks([
       ReaderAssets.font,
     ], await rootBundle.loadString(ReaderAssets.license));
+    yield LicenseEntryWithLineBreaks([
+      ReaderAssets.quoteFont,
+    ], await rootBundle.loadString(ReaderAssets.quoteLicense));
   });
   final diagnostics = ReaderDiagnostics();
   Bloc.observer = diagnostics.observerForBlocs;
